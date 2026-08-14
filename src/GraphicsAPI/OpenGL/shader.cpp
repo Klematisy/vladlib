@@ -146,6 +146,12 @@ void ShaderCompilerOpenGL::Compile(Shader* shader) {
         resultSrc += field.content;
     }
 
+    if (printPreprocessedFiles) {
+        std::ofstream file(shader->m_FilePath + ".txt");
+        file << resultSrc;
+        file.close();
+    }
+
     /*  LOG EXAMPLE
      * GLSL LOG:
      * ERROR: 0:14: 'uniform' : syntax error: syntax error

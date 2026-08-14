@@ -356,6 +356,7 @@ namespace GAPI {
         virtual ~ShaderCompiler() = default;
 
         std::vector<std::string> precompiledOptions;
+        bool printPreprocessedFiles = false;
 
         virtual u0 Compile(Shader* shader) = 0;
     PROTECTED

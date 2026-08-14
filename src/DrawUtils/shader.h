@@ -12,13 +12,13 @@ class Shader {
 public:
     u0 Init();
 
-    void AddSrcFile(const char* filePath, GAPI::SHADER_TYPE types);
-    void Compile();
-    void HotReload();
+    u0 AddSrcFile(const char* filePath, GAPI::SHADER_TYPE types);
+    u0 Compile();
+    u0 HotReload();
     bool IsValid() const;
     GAPI::ShaderProgram* GetShaderProgram() const;
 private:
-    uint32_t m_AddedCount = 0;
+    u32 m_AddedCount = 0;
     GAPI::ShaderCompilerPTR m_Compiler = nullptr;
 
     std::vector<std::pair<const char*, GAPI::SHADER_TYPE>> m_Shaders;

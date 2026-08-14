@@ -1,4 +1,4 @@
-#p_once 
+// #p_once
 
 #if defined(__VERTEX_SHADER_TYPE__)
 

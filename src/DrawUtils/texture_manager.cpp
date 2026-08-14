@@ -4,7 +4,7 @@
 
 VLADLIB_NAMESPACE_USING;
 
-size_t TextureParamHasher::operator()(const GAPI::TextureParameters &params) const noexcept {
+size_t TextureParamHasher::operator()(const GAPI::TextureParameters& params) const noexcept {
     std::string p;
     p += std::to_string((int) params.wrapT);
     p += std::to_string((int) params.wrapS);
@@ -20,7 +20,7 @@ void TextureManager::RegisterAtlas(const GAPI::TextureParameters& tp) {
         return;
     }
 
-    m_Atlases[tp] = std::make_shared<TextureAtlas>(createTexutreArray(m_Width, m_Height, 16, tp));
+    m_Atlases[tp] = std::make_shared<TextureAtlas>(createTexutreArray(r_Width, r_Height, 16, tp));
 }
 
 void TextureManager::RegisterTextureInstance(const GAPI::ImageInfo* info, const GAPI::ITexture* instance) {

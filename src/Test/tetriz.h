@@ -10,7 +10,6 @@
 #include "GraphicsAPI/graphics_api.h"
 #include "FontGenerator/font_generator.h"
 
-using namespace GAPI;
 using namespace vladlib;
 
 static bool gameIsRunning = true;
@@ -24,10 +23,10 @@ f32 getPassedTime(const Time& tp) {
 }
 
 u0 tetriz() {
-    initGraphicsContext(4, 1);
-    initGraphicsBackend();
+    GAPI::initGraphicsContext(4, 1);
+    GAPI::initGraphicsBackend();
 
-    WindowPTR window = createWindow(600, 600, "TETRIZ");
+    GAPI::WindowPTR window = GAPI::createWindow(600, 600, "TETRIZ");
     SceneRenderer sr;
     sr.Init(window);
 
@@ -38,25 +37,36 @@ u0 tetriz() {
     u32 fps_count = 0;
 
     Font f("resources/fonts/undertale.ttf");
-    CharTileInfo tileInfo = f.GetGlyph('u', 30);
+    CharTileInfo tileInfo = f.GetGlyph('u', 100);
+
+    Shader shader;
+    shader.Init();
+    shader.AddSrcFile("resources/shaders/font.glsl", GAPI::SHADER_TYPE::VERTEX | GAPI::SHADER_TYPE::FRAGMENT);
+    shader.Compile();
 
     Geom::Entity e;
-    e.mesh = std::make_unique<Geom::Mesh>();
-    e.transform = std::make_unique<Geom::Transform>();
-    e.material = std::make_unique<Geom::Material>();
-    *e.mesh = Geom::MeshFactory::Get().CreateMesh("quad");
+    e.mesh = Geom::MeshFactory::Get().CreateMesh("quad");
+    e.material.shader = &shader;
+    e.material.image = tileInfo.tex;
 
-    e.transform->position = {0, 0, -0.8f};
-    e.transform->deltaPivot = {0.5f, 0.5f, 0.0f};
+    auto rect = tileInfo.glyph->getBoxRect();
+    rect.y = tileInfo.tex->r_Height - rect.y - rect.h;
 
-    PerspectiveCamera camera;
-    camera.zFar = 1000.f;
-    camera.zNear = 0.001f;
-    camera.fov = 70.f;
-    camera.aspectRatio = 1;
+    LOGINF("x: " + TO_STR(rect.x) +
+          " y: " + TO_STR(rect.y) +
+          " w: " + TO_STR(rect.w) +
+          " h: " + TO_STR(rect.h)
+    );
+
+    OrthographicCamera camera;
+    camera.zFar = 1;
+    camera.zNear = -1;
+    camera.left = 0;
+    camera.right = 1;
+    camera.top = 1;
+    camera.bottom = 0;
+
     sr.SetCamera(&camera);
-
-    e.material->image = tileInfo.tex;
 
     while (gameIsRunning && window->IsOpen()) {
         float passedTime = getPassedTime(fps_control_start);
@@ -81,6 +91,23 @@ u0 tetriz() {
 
         if (window->KeyIsPressed(GAPI::KEY::ESCAPE)) {
             gameIsRunning = false;
+        }
+
+        if (window->KeyIsTapped(GAPI::KEY::R)) {
+            shader.HotReload();
+        }
+
+        if (window->KeyIsTapped(GAPI::KEY::E)) {
+            if (e.material.uvCoordinates.empty()) {
+                e.material.uvCoordinates = {
+                    {rect.x,          rect.y         },
+                    {rect.x,          rect.y + rect.h},
+                    {rect.x + rect.w, rect.y + rect.h},
+                    {rect.x + rect.w, rect.y         },
+                };
+            } else {
+                e.material.uvCoordinates.resize(0);
+            }
         }
 
         sr.StartDraw();

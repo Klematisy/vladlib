@@ -1,6 +1,7 @@
 #include <iostream>
 #include <chrono>
 #include <format>
+#include <assert.h>
 
 #include "logger.h"
 
@@ -27,5 +28,14 @@ namespace Logger {
         std::cerr << "[" << std::format("{:%H:%M:%S}", now) << "]"
                   << "[" << func << "]"
                   << "[ERROR]: " << message << std::endl;
+    }
+
+    void LogFatal(const char* func, const std::string& message) {
+        auto now = std::chrono::system_clock::now();
+        std::string time = std::format("{:%H:%M:%S}", now);
+        std::cerr << "[" << std::format("{:%H:%M:%S}", now) << "]"
+                  << "[" << func << "]"
+                  << "[FATAL ERROR]: " << message << std::endl;
+        assert(1);
     }
 }

@@ -1,5 +1,9 @@
+#include <array>
+
 #include "draw.h"
+#include "GraphicsAPI/common.h"
 #include "GraphicsAPI/graphics_api.h"
+#include "Logger/logger.h"
 
 VLADLIB_NAMESPACE_USING;
 
@@ -48,7 +52,7 @@ std::vector<glm::vec3> TransformConfirmer::ConfirmPoints(std::vector<glm::vec3> 
 
 
 std::vector<Vertex> EntityToVerticesEvaluator::Convert(const Geom::Entity& e, const TexInfoConstRef& texInfo) {
-    if (!e.mesh) return {};
+    if (e.mesh.points.empty()) return {};
 
     TexInfo t;
     if (texInfo.IsValid())
@@ -56,50 +60,49 @@ std::vector<Vertex> EntityToVerticesEvaluator::Convert(const Geom::Entity& e, co
     else
         t = TexInfo::SimpleTex();
 
-    const auto& p = e.mesh->points;
-    const auto* uv = &e.material->uvCoordinates;
-    const auto* color = &e.material->colors;
+    ArrayObject<glm::vec3> pointsArr {e.mesh.points.data(),            (u32)e.mesh.points.size()           };
+    ArrayObject<glm::vec2> uvArr     {e.material.uvCoordinates.data(), (u32)e.material.uvCoordinates.size()};
+    ArrayObject<glm::vec4> colorsArr {e.material.colors.data(),        (u32)e.material.colors.size()       };
 
     uint32_t imageWidth = 1;
     uint32_t imageHeight = 1;
-    if (e.material) {
-        if (auto i = e.material->image) {
-            imageWidth = i->r_Width;
-            imageHeight = i->r_Height;
-        }
+    if (auto i = e.material.image) {
+        imageWidth = i->r_Width;
+        imageHeight = i->r_Height;
     }
 
     glm::vec4 basicColor(1.0f);
-    std::vector<glm::vec2> uv_cords {
+    glm::vec2 std_uv_cords[4] {
         { 0,          imageHeight },
         { 0,          0           },
         { imageWidth, 0           },
         { imageWidth, imageHeight },
     };
 
-    if (uv->empty())
-        uv = &uv_cords;
+    if (uvArr.size == 0) {
+        uvArr = {std_uv_cords, 4};
+    }
 
     static std::vector<Vertex> vertices;
     static std::vector<glm::vec3> points;
     vertices.clear();
     points.clear();
 
-    points = TransformConfirmer::ConfirmPoints(e.mesh->points, *e.transform);
+    points = TransformConfirmer::ConfirmPoints(e.mesh.points, e.transform);
 
-    for (uint32_t i = 0; i < p.size(); i++) {
-        float uvx = (*uv)[i % uv->size()].x;
+    for (u32 i = 0; i < points.size(); i++) {
+        f32 uvx = uvArr.data[i % uvArr.size].x;
         uvx = (uvx == -1) ? imageWidth : uvx;
 
-        float uvy = (*uv)[i % uv->size()].y;
+        f32 uvy = uvArr.data[i % uvArr.size].y;
         uvy = (uvy == -1) ? imageHeight : uvy;
 
         glm::vec3 uvCord = {
-                uvx / ((float) imageWidth),
-                1 - uvy / ((float) imageHeight),
-                0
+                uvx / ((f32) imageWidth),
+            1 - uvy / ((f32) imageHeight),
+            0
         };
-        glm::vec4 col = (i < color->size()) ? (*color)[i] : basicColor;
+        glm::vec4 col = (i < colorsArr.size) ? colorsArr.data[i] : basicColor;
         vertices.push_back({.pos = points[i], .col = col, .uv = uvCord});
     }
 
@@ -177,12 +180,18 @@ void SceneRenderer::EndDraw() {
 }
 
 void SceneRenderer::DrawEntity(const Geom::Entity& e) {
-    const GAPI::ImageInfo* imageInfo = &m_StandardTex;
     GAPI::ShaderProgram* shaderProg = m_BaseShader.GetShaderProgram();
-    if (auto* mat = e.material.get()) {
-        imageInfo = (mat->image) ? mat->image : imageInfo;
-        if (mat->shader && mat->shader->GetShaderProgram())
-            shaderProg = mat->shader->GetShaderProgram();
+    const GAPI::ImageInfo* imageInfo = &m_StandardTex;
+
+    if (auto image = e.material.image)
+        imageInfo = image;
+
+    if (e.material.shader) {
+        if (e.material.shader->GetShaderProgram()) {
+            shaderProg = e.material.shader->GetShaderProgram();
+        } else {
+            LOGERR("Shader was found but it isn't compiled!");
+        }
     }
 
     auto textureInstance = m_TexManager.GetTextureObject(*imageInfo);
@@ -197,7 +206,7 @@ void SceneRenderer::DrawEntity(const Geom::Entity& e) {
     auto vertices = EntityToVerticesEvaluator::Convert(e, texInfo);
 
     m_Batch.AddVertices(vertices.data(), vertices.size());
-    m_Batch.AddIndices(e.mesh->indices.data(), e.mesh->indices.size());
+    m_Batch.AddIndices(e.mesh.indices.data(), e.mesh.indices.size());
 }
 
 void SceneRenderer::SetCamera(Camera* cam) {

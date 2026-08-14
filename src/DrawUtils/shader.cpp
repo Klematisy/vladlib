@@ -12,31 +12,31 @@ u0 Shader::Init() {
     m_Compiler->precompiledOptions[0] = GAPI::getShaderLanguageVersion();
 }
 
-void Shader::AddSrcFile(const char* filePath, GAPI::SHADER_TYPE types) {
+u0 Shader::AddSrcFile(const char* filePath, GAPI::SHADER_TYPE types) {
     m_Shaders.emplace_back(filePath, types);
     m_AddedCount++;
 }
 
-void Shader::HotReload() {
+u0 Shader::HotReload() {
     m_Program = GAPI::createShaderProgram();
     m_AddedCount = m_Shaders.size();
     Compile();
 }
 
-void Shader::Compile() {
+u0 Shader::Compile() {
     if (m_AddedCount == 0) return;
 
     std::vector<GAPI::ShaderPTR> shader;
 
-    auto compileShader = [&](GAPI::SHADER_TYPE stype, uint32_t i) {
+    auto compileShader = [&](GAPI::SHADER_TYPE stype, u32 i) {
         shader.emplace_back(createShader(m_Shaders[i].first, stype));
         std::string define = "#define __" + GAPI::getShaderTypeInStr(stype) + "_SHADER_TYPE__\n";
         m_Compiler->precompiledOptions[1] = define;
         m_Compiler->Compile(shader.back().get());
     };
 
-    uint32_t size = m_Shaders.size();
-    for (uint32_t i = size - m_AddedCount; i < size; i++) {
+    u32 size = m_Shaders.size();
+    for (u32 i = size - m_AddedCount; i < size; i++) {
         if ((m_Shaders[i].second & GAPI::SHADER_TYPE::VERTEX) != 0) {
             compileShader(GAPI::SHADER_TYPE::VERTEX, i);
         }

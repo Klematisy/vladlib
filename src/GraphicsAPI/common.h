@@ -84,6 +84,12 @@ READONLY
 };
 
 template<class T>
+struct ArrayObject {
+    const T* data = nullptr;
+    u32 size = 0;
+};
+
+template<class T>
 class HeapArray {
 public:
     inline HeapArray() = default;
@@ -113,7 +119,7 @@ public:
         if (m_Size < i) {
             return *(T*)m_Range.data;
         }
-        
+
         return *(T*)(m_Range.data + sizeof(T) * i);
     }
 

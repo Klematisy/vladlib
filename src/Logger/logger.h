@@ -1,8 +1,9 @@
 #pragma once
 
-#define LOGINF(msg)  Logger::LogInf(__func__, msg)
-#define LOGWARN(msg) Logger::LogWar(__func__, msg)
-#define LOGERR(msg)  Logger::LogErr(__func__, msg)
+#define LOGINF(msg)   Logger::LogInf(__func__, msg)
+#define LOGWARN(msg)  Logger::LogWar(__func__, msg)
+#define LOGERR(msg)   Logger::LogErr(__func__, msg)
+#define LOGFATAL(msg) Logger::LogFatal(__func__, msg)
 
 #include <string>
 
@@ -12,4 +13,5 @@ namespace Logger {
     void LogInf(const char* func, const std::string& message);
     void LogWar(const char* func, const std::string& message);
     void LogErr(const char* func, const std::string& message);
+    void LogFatal(const char* func, const std::string& message);
 }

@@ -1,3 +1,4 @@
+#include "GraphicsAPI/graphics_api.h"
 #include "font_generator.h"
 #include "stb/stb_image_write.h"
 
@@ -45,6 +46,12 @@ void FontTile::CreateAtlas(const Charset& chset, msdfgen::FontHandle* m_Font) {
    //                bitmap.data(), atlasWidth * 4);
 
     m_FontTileInfo.tex.Init(atlasWidth, atlasHeight, 4, std::move(bitmap));
+    m_FontTileInfo.tex.texParams = {
+        .magFilter = GAPI::TEXTURE_PARAM::LINEAR,
+        .minFilter = GAPI::TEXTURE_PARAM::LINEAR,
+        .wrapS = GAPI::TEXTURE_PARAM::CLAMP_TO_EDGE,
+        .wrapT = GAPI::TEXTURE_PARAM::CLAMP_TO_EDGE,
+    };
 }
 
 uint32_t FontTile::GetSize() const {

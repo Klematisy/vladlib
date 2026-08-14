@@ -97,12 +97,6 @@ struct Primitive {
     Transform transform;
 };
 
-static Entity initFullEntity() {
-    return Entity(std::make_unique<Mesh>(),
-                  std::make_unique<Transform>(),
-                  std::make_unique<Material>());
-}
-
 void compareFrameBakerWithWindow(vladlib::FrameBaker& fm, const GAPI::Window& w) {
     if (fm.image.r_Width != w.GetWidth() || fm.image.r_Height != w.GetHeight()) {
         fm.image.Init(w.GetWidth(), w.GetHeight(), fm.image.r_BPP, Range());
@@ -153,17 +147,17 @@ void updateHudData(Hud& hud, Player& player) {
     gunTypes.x = GUN_TYPES.x + (GUN_TYPES.width + 1) * (int)(pickedGun / 2);
     gunTypes.y = GUN_TYPES.y + (GUN_TYPES.height + 1) * (pickedGun % 2);
 
-    hud.gunType.material->uvCoordinates = {
+    hud.gunType.material.uvCoordinates = {
         {gunTypes.x,                  gunTypes.y                  },
         {gunTypes.x,                  gunTypes.y + gunTypes.height},
         {gunTypes.x + gunTypes.width, gunTypes.y + gunTypes.height},
         {gunTypes.x + gunTypes.width, gunTypes.y                  },
     };
 
-    setupTextUv<1>(player.lives, hud.livesCount.material->uvCoordinates);
-    setupTextUv<6>(player.score, hud.scoreCount.material->uvCoordinates);
-    setupTextUv<2>(player.inventory[player.pickedGun]->bullets, hud.bulletCount.material->uvCoordinates);
-    setupTextUv<3>(player.hitPoints, hud.hpCount.material->uvCoordinates);
+    setupTextUv<1>(player.lives, hud.livesCount.material.uvCoordinates);
+    setupTextUv<6>(player.score, hud.scoreCount.material.uvCoordinates);
+    setupTextUv<2>(player.inventory[player.pickedGun]->bullets, hud.bulletCount.material.uvCoordinates);
+    setupTextUv<3>(player.hitPoints, hud.hpCount.material.uvCoordinates);
 }
 
 static Player s_Player;
@@ -220,20 +214,18 @@ public:
     Door() = default;
 
     Door(int x, int z, float orientation) {
-        m_DoorEntity = initFullEntity();
+        m_DoorEntity.mesh = MeshFactory::Get().CreateMesh("quad_tube");
 
-        *m_DoorEntity.mesh = MeshFactory::Get().CreateMesh("quad_tube");
+        m_DoorEntity.transform.position = {x - 0.5f, 0, z + 0.5f};
+        m_DoorEntity.transform.deltaPivot = {0.5f, 0.5f, 0.5f};
+        m_DoorEntity.transform.scale = {0.08f, 1, 1};
+        m_DoorEntity.transform.rotation.y = orientation;
 
-        m_DoorEntity.transform->position = {x - 0.5f, 0, z + 0.5f};
-        m_DoorEntity.transform->deltaPivot = {0.5f, 0.5f, 0.5f};
-        m_DoorEntity.transform->scale = {0.08f, 1, 1};
-        m_DoorEntity.transform->rotation.y = orientation;
-
-        auto& uv = m_DoorEntity.material->uvCoordinates;
+        auto& uv = m_DoorEntity.material.uvCoordinates;
         addWallUvMap(uv, TextureTiles::getTileNum("door"));
         std::reverse(uv.begin(), uv.end());
 
-        m_DoorEntity.material->image = &s_wallsAtlas;
+        m_DoorEntity.material.image = &s_wallsAtlas;
     }
 
     void SetState(STATE state) {
@@ -246,7 +238,7 @@ public:
 
     bool CanBeClosed() {
         auto camPos = s_pCamera.transform.position;
-        auto doorPos = m_DoorEntity.transform->position - m_DeltaPosition;
+        auto doorPos = m_DoorEntity.transform.position - m_DeltaPosition;
 
         int x = camPos.x, z = camPos.z;
         int x1 = doorPos.x, z1 = doorPos.z;
@@ -261,11 +253,11 @@ public:
 
         const float spd = 1.5f * spf;
 
-        float rotation = m_DoorEntity.transform->rotation.y;
+        float rotation = m_DoorEntity.transform.rotation.y;
         float dx = sin(glm::radians(rotation)) * spd;
         float dz = cos(glm::radians(rotation)) * spd;
 
-        auto& pos = m_DoorEntity.transform->position;
+        auto& pos = m_DoorEntity.transform.position;
         if (m_DoorState == OPENING) {
             if (glm::length(m_DeltaPosition) > 1.01f) {
                 m_DoorState = STAYING;
@@ -346,7 +338,7 @@ namespace scripts {
         float y0 = 43 + current_face.y * (PlayerFace::H + 2);
         float y1 = 73 + current_face.y * (PlayerFace::H + 2);
 
-        s_Hud.face.playerFace.material->uvCoordinates = {
+        s_Hud.face.playerFace.material.uvCoordinates = {
             {x0, y0},
             {x0, y1},
             {x1, y1},
@@ -391,7 +383,7 @@ namespace scripts {
             gun.x = GUNS.x + animNum * GUNS.width;
             gun.y = GUNS.y + pickedGun * GUNS.height;
 
-            s_Hud.gun.material->uvCoordinates = {
+            s_Hud.gun.material.uvCoordinates = {
                 {gun.x,             gun.y             },
                 {gun.x,             gun.y + gun.height},
                 {gun.x + gun.width, gun.y + gun.height},
@@ -503,12 +495,12 @@ static Mesh merge(const Mesh& m1, const Mesh& m2) {
 }
 
 Entity getLevelLocationFromJson(const json& location) {
-    Entity resultEntity = initFullEntity();
+    Entity resultEntity;
 
-    auto& uvCords = resultEntity.material->uvCoordinates;
-    resultEntity.transform->deltaPivot.x = 1.0f;
-    resultEntity.transform->deltaPivot.y = 0.5f;
-    Mesh& mainMesh = *resultEntity.mesh;
+    auto& uvCords = resultEntity.material.uvCoordinates;
+    resultEntity.transform.deltaPivot.x = 1.0f;
+    resultEntity.transform.deltaPivot.y = 0.5f;
+    Mesh& mainMesh = resultEntity.mesh;
     const auto& blocks = location["blocks"];
     std::string tileName;
 
@@ -615,8 +607,8 @@ Entity getLevelLocationFromJson(const json& location) {
     mainMesh = merge(mainMesh, floor.mesh);
     mainMesh = merge(mainMesh, celling.mesh);
 
-    addWallUvMap(resultEntity.material->uvCoordinates, TextureTiles::getTileNum("floor"));
-    addWallUvMap(resultEntity.material->uvCoordinates, TextureTiles::getTileNum("celling"));
+    addWallUvMap(resultEntity.material.uvCoordinates, TextureTiles::getTileNum("floor"));
+    addWallUvMap(resultEntity.material.uvCoordinates, TextureTiles::getTileNum("celling"));
 
     return resultEntity;
 }
@@ -681,7 +673,7 @@ void setupText(Entity& textEntity) {
         nums[i].transform.scale = {1.f / (float)nums.size(), 1.f, 1.f};
         nums[i].transform.position = {i / (float)nums.size(), 0.f, 0.f};
         nums[i].mesh = TransformConfirmer::ConfirmMesh(MeshFactory::Get().CreateMesh("quad"), nums[i].transform);
-        *textEntity.mesh = merge(*textEntity.mesh, nums[i].mesh);
+        textEntity.mesh = merge(textEntity.mesh, nums[i].mesh);
     }
 }
 
@@ -703,18 +695,7 @@ void init() {
     GAPI::enableDepthTest();
 
     auto& face = s_Hud.face.playerFace;
-    auto& nums = s_Hud.hpCount;
-    s_result = initFullEntity();
-    nums = initFullEntity();
-    face = initFullEntity();
-    s_blueBackground = initFullEntity();
-    s_backedGamePlay = initFullEntity();
-    s_Hud.hudBackground = initFullEntity();
-    s_Hud.livesCount = initFullEntity();
-    s_Hud.bulletCount = initFullEntity();
-    s_Hud.scoreCount = initFullEntity();
-    s_Hud.gunType = initFullEntity();
-    s_Hud.gun = initFullEntity();
+    auto& nums = s_Hud.hpCount;;
 
     json firstLevel = json::parse(std::ifstream("src/Test/LEVEL_ONE.JSON"));
     s_PickedLevel.mapW = firstLevel["info"]["width"];
@@ -722,7 +703,7 @@ void init() {
     s_PickedLevel.collisionsField.Resize(s_PickedLevel.mapW * s_PickedLevel.mapH);
 
     s_PickedLevel.location = getLevelLocationFromJson(firstLevel);
-    s_PickedLevel.location.material->image = &s_wallsAtlas;
+    s_PickedLevel.location.material.image = &s_wallsAtlas;
 
     s_GamePlayBaker.Init();
     s_ResultBaker.Init();
@@ -731,27 +712,27 @@ void init() {
     s_sr.RegisterFrameBaker(s_ResultBaker);
 
     auto meshFactory = MeshFactory::Get();
-    *s_backedGamePlay.mesh = meshFactory.CreateMesh("quad");
-    s_backedGamePlay.material->image = &s_GamePlayBaker.image;
-    s_backedGamePlay.transform->scale = {0.95f, 0.78f, 1.0f};
-    s_backedGamePlay.transform->position =
-        {(1.f - s_backedGamePlay.transform->scale.x) / 2,
+    s_backedGamePlay.mesh = meshFactory.CreateMesh("quad");
+    s_backedGamePlay.material.image = &s_GamePlayBaker.image;
+    s_backedGamePlay.transform.scale = {0.95f, 0.78f, 1.0f};
+    s_backedGamePlay.transform.position =
+        {(1.f - s_backedGamePlay.transform.scale.x) / 2,
         0.03f,
         0.1f};
-    s_backedGamePlay.material->uvCoordinates = {
+    s_backedGamePlay.material.uvCoordinates = {
         { 0,  0},
         { 0, -1},
         {-1, -1},
         {-1,  0},
     };
 
-    *s_result.mesh = meshFactory.CreateMesh("quad");
-    s_result.material->image = &s_ResultBaker.image;
-    s_result.material->uvCoordinates = s_backedGamePlay.material->uvCoordinates;
+    s_result.mesh = meshFactory.CreateMesh("quad");
+    s_result.material.image = &s_ResultBaker.image;
+    s_result.material.uvCoordinates = s_backedGamePlay.material.uvCoordinates;
 
-    *s_blueBackground.mesh = meshFactory.CreateMesh("quad");
-    s_blueBackground.transform->position.z = 0.0f;
-    s_blueBackground.material->colors = {
+    s_blueBackground.mesh = meshFactory.CreateMesh("quad");
+    s_blueBackground.transform.position.z = 0.0f;
+    s_blueBackground.material.colors = {
         {0.f, 64.f / 255, 64.f / 255, 1.f},
         {0.f, 64.f / 255, 64.f / 255, 1.f},
         {0.f, 64.f / 255, 64.f / 255, 1.f},
@@ -759,33 +740,33 @@ void init() {
     };
 
     auto& hudBack = s_Hud.hudBackground;
-    *hudBack.mesh = meshFactory.CreateMesh("quad");
+    hudBack.mesh = meshFactory.CreateMesh("quad");
     constexpr float HUD_SCALE = 3.f;
-    auto& hScale = hudBack.transform->scale;
-    auto& hPos = hudBack.transform->position;
+    auto& hScale = hudBack.transform.scale;
+    auto& hPos = hudBack.transform.position;
     hScale = {0.335f * HUD_SCALE, 0.055f * HUD_SCALE, 0.0f};
-    hPos = {0.0f, 1.f - hudBack.transform->scale.y - 0.01f, 0.2f};
-    hudBack.material->image = &s_hudAtlas;
-    hudBack.material->uvCoordinates = {
+    hPos = {0.0f, 1.f - hudBack.transform.scale.y - 0.01f, 0.2f};
+    hudBack.material.image = &s_hudAtlas;
+    hudBack.material.uvCoordinates = {
         {1,    1},
         {1,   40},
         {320, 40},
         {320,  1},
     };
 
-    *face.mesh = meshFactory.CreateMesh("quad");
-    face.transform->scale = {
+    face.mesh = meshFactory.CreateMesh("quad");
+    face.transform.scale = {
         hScale.x * 24.f / 320.f,
         hScale.y * 31.5f / 40.f,
         0.0f
     };
-    face.transform->position = {
+    face.transform.position = {
         hScale.x * (137.f / 320.f),
         hPos.y + hScale.y * (5.f / 40.f),
         0.3f
     };
-    face.material->image = &s_hudAtlas;
-    face.material->uvCoordinates = {
+    face.material.image = &s_hudAtlas;
+    face.material.uvCoordinates = {
         {1,  43},
         {1,  74},
         {25, 74},
@@ -794,44 +775,44 @@ void init() {
 
 
     setupText<3>(nums);
-    nums.transform->scale = {hScale.x * 24.f/320, hScale.y * 16.f/40, 1.f};
-    nums.transform->position = {169.f/320 * hScale.x, hPos.y + 17.f/40.f * hScale.y, 0.3f};
-    nums.material->image = &s_hudAtlas;
+    nums.transform.scale = {hScale.x * 24.f/320, hScale.y * 16.f/40, 1.f};
+    nums.transform.position = {169.f/320 * hScale.x, hPos.y + 17.f/40.f * hScale.y, 0.3f};
+    nums.material.image = &s_hudAtlas;
 
-    *s_Hud.livesCount.mesh = meshFactory.CreateMesh("quad");
-    s_Hud.livesCount.material->image = &s_hudAtlas;
-    s_Hud.livesCount.transform->scale = {hScale.x * 8.f/320, hScale.y * 16.f/40, 1.f};
-    s_Hud.livesCount.transform->position = {113.f/320 * hScale.x, hPos.y + 17.f/40.f * hScale.y, 0.3f};
+    s_Hud.livesCount.mesh = meshFactory.CreateMesh("quad");
+    s_Hud.livesCount.material.image = &s_hudAtlas;
+    s_Hud.livesCount.transform.scale = {hScale.x * 8.f/320, hScale.y * 16.f/40, 1.f};
+    s_Hud.livesCount.transform.position = {113.f/320 * hScale.x, hPos.y + 17.f/40.f * hScale.y, 0.3f};
 
     setupText<2>(s_Hud.bulletCount);
-    s_Hud.bulletCount.material->image = &s_hudAtlas;
-    s_Hud.bulletCount.transform->scale = {hScale.x * 16/320, hScale.y * 16.f/40, 1.f};
-    s_Hud.bulletCount.transform->position = {216.f/320 * hScale.x, hPos.y + 17.f/40.f * hScale.y, 0.3f};
+    s_Hud.bulletCount.material.image = &s_hudAtlas;
+    s_Hud.bulletCount.transform.scale = {hScale.x * 16/320, hScale.y * 16.f/40, 1.f};
+    s_Hud.bulletCount.transform.position = {216.f/320 * hScale.x, hPos.y + 17.f/40.f * hScale.y, 0.3f};
 
     setupText<6>(s_Hud.scoreCount);
-    s_Hud.scoreCount.material->image = &s_hudAtlas;
-    s_Hud.scoreCount.transform->scale = {hScale.x * 48.f/320, hScale.y * 16.f/40, 1.f};
-    s_Hud.scoreCount.transform->position = {49.f/320 * hScale.x, hPos.y + 17.f/40.f * hScale.y, 0.3f};
+    s_Hud.scoreCount.material.image = &s_hudAtlas;
+    s_Hud.scoreCount.transform.scale = {hScale.x * 48.f/320, hScale.y * 16.f/40, 1.f};
+    s_Hud.scoreCount.transform.position = {49.f/320 * hScale.x, hPos.y + 17.f/40.f * hScale.y, 0.3f};
 
-    *s_Hud.gun.mesh = meshFactory.CreateMesh("quad");
-    s_Hud.gun.transform->scale = {0.7f, 0.68f, 1.0f};
-    s_Hud.gun.transform->position =
-        {(1.f - s_Hud.gun.transform->scale.x) / 2,
+    s_Hud.gun.mesh = meshFactory.CreateMesh("quad");
+    s_Hud.gun.transform.scale = {0.7f, 0.68f, 1.0f};
+    s_Hud.gun.transform.position =
+        {(1.f - s_Hud.gun.transform.scale.x) / 2,
         0.13f,
         0.2f};
 
-    s_Hud.gun.material->image = &s_gunAtlas;
-    s_Hud.gun.material->uvCoordinates = {
+    s_Hud.gun.material.image = &s_gunAtlas;
+    s_Hud.gun.material.uvCoordinates = {
         {GUNS.x,              GUNS.y              },
         {GUNS.x,              GUNS.y + GUNS.height},
         {GUNS.x + GUNS.width, GUNS.y + GUNS.height},
         {GUNS.x + GUNS.width, GUNS.y              },
     };
 
-    *s_Hud.gunType.mesh = meshFactory.CreateMesh("quad");
-    s_Hud.gunType.transform->scale = {hScale.x * GUN_TYPES.width / 320.f, hScale.y * GUN_TYPES.height / 40.f, 1.0f};
-    s_Hud.gunType.transform->position = {hScale.x * 256/320.f, hPos.y + hScale.y * 9 / 40.f, 0.3f};
-    s_Hud.gunType.material->image = &s_hudAtlas;
+    s_Hud.gunType.mesh = meshFactory.CreateMesh("quad");
+    s_Hud.gunType.transform.scale = {hScale.x * GUN_TYPES.width / 320.f, hScale.y * GUN_TYPES.height / 40.f, 1.0f};
+    s_Hud.gunType.transform.position = {hScale.x * 256/320.f, hPos.y + hScale.y * 9 / 40.f, 0.3f};
+    s_Hud.gunType.material.image = &s_hudAtlas;
 
     s_Player.position = {-34.5f, 0, 2};
     s_Player.rotation = {0, 180, 0};
@@ -886,7 +867,7 @@ void Update() {
         float z = player_p.z + dz;
 
         for (auto& door : s_Doors) {
-            const auto& pos = door.GetEntity().transform->position;
+            const auto& pos = door.GetEntity().transform.position;
             if (fabsf(x - pos.x) < 0.4f && fabsf(z - pos.z) < 0.4f) {
                 door.Open();
             }
@@ -916,7 +897,7 @@ void Update() {
         } while (!s_Player.inventory[s_Player.pickedGun]);
         Rectanglei uv = GUNS;
         uv.y = GUNS.y + s_Player.pickedGun * GUNS.height;
-        s_Hud.gun.material->uvCoordinates = {
+        s_Hud.gun.material.uvCoordinates = {
             {uv.x,            uv.y            },
             {uv.x,            uv.y + uv.height},
             {uv.x + uv.width, uv.y + uv.height},
@@ -955,7 +936,7 @@ void Update() {
 void DrawEntities() {
     s_window->SetViewport({0, 0, s_window->GetWidth(), s_window->GetHeight()});
 
-    s_sr.UseCamera(&s_pCamera);
+    s_sr.SetCamera(&s_pCamera);
 
     s_sr.StartBake(s_GamePlayBaker);
     s_sr.DrawEntity(s_PickedLevel.location);
@@ -963,7 +944,7 @@ void DrawEntities() {
         s_sr.DrawEntity(e.GetEntity());
         s_sr.EndBake();
 
-        s_sr.UseCamera(&s_oCamera);
+        s_sr.SetCamera(&s_oCamera);
 
         s_sr.StartBake(s_ResultBaker);
         s_sr.DrawEntity(s_backedGamePlay);
