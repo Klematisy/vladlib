@@ -3,15 +3,15 @@
 #include "../window.h"
 #include "GLFW/glfw3.h"
 
-class WindowGLFW : public GAPI::Window {
+class WindowGLFW : public gapi::Window {
 public:
     WindowGLFW(u32 width, u32 height, const std::string& name);
     ~WindowGLFW();
 
     u0 VSync(bool turn) override;
 
-    bool KeyIsPressed(GAPI::KEY key) override;
-    bool KeyIsTapped(GAPI::KEY key) override;
+    bool KeyIsPressed(gapi::KEY key) override;
+    bool KeyIsTapped(gapi::KEY key) override;
 
     u0 GetCursorPosition(double* w, double* h) override;
 

@@ -20,94 +20,82 @@ GLenum GL::ConvertAPITypeToGlType(API_TYPE type) {
     return 0;
 }
 
-std::string GAPI::getShaderLanguageVersion() {
+std::string gapi::getShaderLanguageVersion() {
     std::string result = "#version ";
     auto& context = ContextAPIInfo::Get();
-    result += std::to_string(context.GetMajorV());
-    result += std::to_string(context.GetMinorV());
+    result += std::to_string(context.r_MajorV);
+    result += std::to_string(context.r_MinorV);
     result += "0 core\n"; // TODO: обдумать
 
     return result;
 }
 
-u0 GAPI::initGraphicsBackend() {
+u0 gapi::initGraphicsBackend() {
     auto& context = ContextAPIInfo::Get();
-    context.m_APIName = "GLEW OpenGL";
+    context.r_APIName = "GLEW OpenGL";
 }
 
-std::string GAPI::getApiVersion() {
+std::string gapi::getApiVersion() {
     return (const char*)glGetString(GL_VERSION);
 }
 
-i32 GAPI::enableDepthTest() {
+i32 gapi::enableDepthTest() {
     glEnable(GL_DEPTH_TEST);
     return 0;
 }
 
-void GAPI::blendFunc(GAPI::BLEND_PARAM param1, GAPI::BLEND_PARAM param2) {
+void gapi::blendFunc(gapi::BLEND_PARAM param1, gapi::BLEND_PARAM param2) {
     glBlendFunc(GL::BLEND_PARAM[TO_INT(param1)], GL::BLEND_PARAM[TO_INT(param2)]);
 }
 
-i32 GAPI::getMaxArrayTexLayers() {
+i32 gapi::getMaxArrayTexLayers() {
     i32 layerCount;
     glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &layerCount);
     return (i32) layerCount;
 }
 
-i32 GAPI::enableBlending() {
+i32 gapi::enableBlending() {
     glEnable(GL_BLEND);
     return 0;
 }
 
 #ifdef __VLADLIB_GLFW__
-WindowPTR GAPI::createWindow(u32 w, u32 h, const char* name) {
+WindowPTR gapi::createWindow(u32 w, u32 h, const char* name) {
     return createPTR<WindowGLFW>(w, h, name);
 }
 #endif
 
-VertexBufferPTR GAPI::createVertexBuffer(GAPI::DRAW_TYPE drawType, u32 size, const u0* data) {
-    return createPTR<VertexBufferOpenGL>(drawType, size, data);
+FramebufferPTR gapi::createFramebuffer() {
+    return createPTR<FramebufferGL>();
 }
 
-ElementBufferPTR GAPI::createElementBuffer(GAPI::DRAW_TYPE drawType, u32 count, const u0* data) {
-    return createPTR<ElementBufferOpenGL>(drawType, count, data);
+RenderbufferPTR gapi::createRenderbuffer() {
+    return createPTR<RenderbufferGL>();
 }
 
-VertexArrayPTR GAPI::createVertexArray() {
-    return createPTR<VertexArrayOpenGL>();
+Texture2DPTR gapi::createTexture() {
+    return createPTR<Texture2DGL>();
 }
 
-FramebufferPTR GAPI::createFramebuffer() {
-    return createPTR<FramebufferOpenGL>();
-}
-
-RenderbufferPTR GAPI::createRenderbuffer() {
-    return createPTR<RenderbufferOpenGL>();
-}
-
-Texture2DPTR GAPI::createTexture() {
-    return createPTR<Texture2DOpenGL>();
-}
-
-TextureArrayPTR GAPI::createTexutreArray(u32 width, u32 height, u32 layersCount, const TextureParameters& tp) {
-    auto texArr = createPTR<TextureArrayOpenGL>();
+TextureArrayPTR gapi::createTexutreArray(u32 width, u32 height, u32 layersCount, const TextureParameters& tp) {
+    auto texArr = createPTR<TextureArrayGL>();
     texArr->Init(width, height, layersCount, tp);
 
     return texArr;
 }
 
-ShaderPTR GAPI::createShader(std::string filePath, GAPI::SHADER_TYPE shaderType) {
-    return createPTR<ShaderOpenGL>(filePath, shaderType);
+ShaderPTR gapi::createShader(std::string filePath, gapi::SHADER_TYPE shaderType) {
+    return createPTR<ShaderGL>(filePath, shaderType);
 }
 
-ShaderCompilerPTR GAPI::createShaderCompiler() {
-    return createPTR<ShaderCompilerOpenGL>();
+ShaderCompilerPTR gapi::createShaderCompiler() {
+    return createPTR<ShaderCompilerGL>();
 }
 
-ShaderProgramPTR GAPI::createShaderProgram() {
-    return createPTR<ShaderProgramOpenGL>();
+ShaderProgramPTR gapi::createShaderProgram() {
+    return createPTR<ShaderProgramGL>();
 }
 
-RendererPTR GAPI::createRenderer() {
-    return createPTR<RendererOpenGL>();
+RendererPTR gapi::createRenderer() {
+    return createPTR<RendererGL>();
 }

@@ -1,4 +1,5 @@
-#define MINICORO_IMPL
+#pragma once
+
 #include "minicoro.h"
 
 using coroutine_pointer = mco_coro*;

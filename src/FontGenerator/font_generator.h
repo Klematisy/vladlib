@@ -18,12 +18,12 @@ using namespace msdf_atlas;
 
 struct FontTileInfo {
     std::vector<GlyphGeometry> glyphs;
-    GAPI::ImageInfo tex;
+    gapi::ImageInfo tex;
 };
 
 struct CharTileInfo {
     const GlyphGeometry* glyph = nullptr;
-    const GAPI::ImageInfo* tex;
+    const gapi::ImageInfo* tex;
 };
 
 class FontTile {

@@ -5,8 +5,6 @@
 #include <memory>
 
 #include "environment.h"
-#include "structs.h"
-
 #include "GraphicsAPI/graphics_api.h"
 
 VLADLIB_NAMESPACE_OPEN
@@ -17,8 +15,8 @@ public:
         TexInfo t {{0.f, 0.f, 1.f, 1.f}, 0};
         return t;
     }
-    Rectangle atlasBounds {};
-    uint32_t atlasSlot = 0;
+    Rectanglef atlasBounds {};
+    u32 atlasSlot = 0;
 };
 
 
@@ -45,8 +43,8 @@ public:
 
     Slot& operator=(Slot&&) = default;
 
-    bool PushBack(const GAPI::ImageInfo* texture);
-    TexInfoPtr GetTexInfo(const GAPI::ImageInfo* texture) const;
+    bool PushBack(const gapi::ImageInfo* texture);
+    TexInfoPtr GetTexInfo(const gapi::ImageInfo* texture) const;
 
     void SetSlotSize(uint32_t w, uint32_t h);
     uint32_t GetSlotWidth() const;
@@ -58,17 +56,17 @@ private:
     glm::vec<2, uint32_t> m_Pen {0, 0};
     uint32_t m_MaxRowH = 0;
 
-    std::unordered_map<const GAPI::ImageInfo*, TexInfoPtr> m_Textures;
+    std::unordered_map<const gapi::ImageInfo*, TexInfoPtr> m_Textures;
 };
 
 class TextureAtlas {
 public:
-    TextureAtlas(GAPI::TextureArrayPTR texArr);
+    TextureAtlas(gapi::TextureArrayPTR texArr);
 
-    TexInfoConstRef GetTexInfo(const GAPI::ImageInfo* texture);
-    const GAPI::TextureArray* GetTextureObject() const;
+    TexInfoConstRef GetTexInfo(const gapi::ImageInfo* texture);
+    const gapi::TextureArray* GetTextureObject() const;
 private:
-    GAPI::TextureArrayPTR m_TextureObject;
+    gapi::TextureArrayPTR m_TextureObject;
     std::vector<Slot> m_Slots;
 
     TexInfoPtr m_SingleTexture = std::make_shared<TexInfo>();

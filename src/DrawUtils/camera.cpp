@@ -1,6 +1,10 @@
 #include "camera.h"
 
-VLADLIB_NAMESPACE_OPEN
+#include "environment.h"
+#include "glm/glm.hpp"
+#include "glm/gtc/matrix_transform.hpp"
+
+VLADLIB_NAMESPACE_USING;
 
 glm::mat4 Camera::CalculateView() const {
     glm::mat4 view(1.0f);
@@ -13,11 +17,8 @@ glm::mat4 Camera::CalculateView() const {
     return view;
 }
 
-glm::mat4 Camera::GetVP() const { return CalculateView(); }
-glm::mat4 Camera::GetView() const { return CalculateView(); }
-glm::mat4 Camera::GetProject() const { return glm::mat4(1.0f); }
-
-
+glm::mat4 Camera::CalculateVP() const { return CalculateView(); }
+glm::mat4 Camera::CalculateProject() const { return glm::mat4(1.0f); }
 
 PerspectiveCamera::PerspectiveCamera()
     : Camera()
@@ -26,11 +27,11 @@ PerspectiveCamera::PerspectiveCamera()
     zFar = 1.f;
 }
 
-glm::mat4 PerspectiveCamera::GetVP() const {
+glm::mat4 PerspectiveCamera::CalculateVP() const {
     return glm::perspective<float>(glm::radians(fov), aspectRatio, zNear, zFar) * CalculateView();
 }
 
-glm::mat4 PerspectiveCamera::GetProject() const {
+glm::mat4 PerspectiveCamera::CalculateProject() const {
     return glm::perspective(glm::radians(fov), aspectRatio, zNear, zFar);
 }
 
@@ -43,13 +44,10 @@ OrthographicCamera::OrthographicCamera()
     zFar = 1.f;
 }
 
-glm::mat4 OrthographicCamera::GetVP() const {
+glm::mat4 OrthographicCamera::CalculateVP() const {
     return glm::ortho(left, right, bottom, top, zNear, zFar) * CalculateView();
 }
 
-glm::mat4 OrthographicCamera::GetProject() const {
+glm::mat4 OrthographicCamera::CalculateProject() const {
     return glm::ortho(left, right, bottom, top, zNear, zFar);
 }
-
-
-VLADLIB_NAMESPACE_CLOSE

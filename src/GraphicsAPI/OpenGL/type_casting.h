@@ -24,5 +24,5 @@ struct GL {
 
     static constexpr int BLEND_PARAM[] = { GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA };
 
-    static GLenum ConvertAPITypeToGlType(GAPI::API_TYPE type);
+    static GLenum ConvertAPITypeToGlType(gapi::API_TYPE type);
 };

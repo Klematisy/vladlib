@@ -4,7 +4,7 @@
 #include <string>
 #include "common.h"
 
-namespace GAPI {
+namespace gapi {
     enum class KEY : i32 {
         SPACE, APOSTROPHE, COMMA, MINUS, PERIOD, SLASH,
         ZERO, ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE,

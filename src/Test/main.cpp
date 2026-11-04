@@ -1,11 +1,11 @@
-#if 0
-#include "vladoom.h"
+#if 1
+#include "vladoom/vladoom.h"
 
 int main() {
     vladoom();
 }
 
-#elif 1
+#elif 0
 
 #include "tetriz.h"
 
@@ -19,9 +19,9 @@ int main() {
 #include <chrono>
 
 #include "DrawUtils/draw.h"
-#include "Geometry/entity.h"
-#include "GraphicsAPI/graphics_api.h"
+#include "DrawUtils/entity.h"
 #include "GraphicsAPI/window.h"
+#include "GraphicsAPI/graphics_api.h"
 
 auto& now = std::chrono::high_resolution_clock::now;
 using Time = std::chrono::steady_clock::time_point;
@@ -31,34 +31,33 @@ float getPassedTime(const Time& tp) {
     return dur.count();
 }
 
-void CompareFrameBakerWithWindow(vladlib::FrameBaker& fm, const GAPI::Window& w) {
-    fm.image = GAPI::ImageInfo(w.GetWidth(), w.GetHeight(), fm.image.GetBPP(), nullptr);
+void CompareFrameBakerWithWindow(vladlib::FrameBaker& fm, const gapi::Window& w) {
+    fm.image.Init(w.GetWidth(), w.GetHeight(), fm.image.r_BPP, Range());
 }
 
 int main() {
-    GAPI::WindowPTR window = GAPI::createWindow();
-    GAPI::initGraphicsContext(4, 1);
-    window->CreateWindow(600, 600, "vlad");
-    GAPI::initGraphicsBackend();
+    gapi::initGraphicsContext(4, 1);
+    gapi::initGraphicsBackend();
 
+    gapi::WindowPTR window = gapi::createWindow(600, 600, "vlad");
     using namespace std::string_literals;
-    LOGINF("OpenGL ver: "s + GAPI::getApiVersion());
-    SceneRenderer sr(window.get());
+    using namespace vladlib;
+    SceneRenderer sr;
+    sr.Init(window);
 
-    GAPI::enableDepthTest();
+    gapi::enableDepthTest();
 
     Shader myCustomShader;
-    myCustomShader.AddSrcFile("resources/shaders/main.glsl", GAPI::SHADER_TYPE::VERTEX | GAPI::SHADER_TYPE::FRAGMENT);
+    myCustomShader.Init();
+    myCustomShader.AddSrcFile("resources/shaders/main.glsl", gapi::SHADER_TYPE::VERTEX | gapi::SHADER_TYPE::FRAGMENT);
     myCustomShader.Compile();
 
-    Geom::Entity quad1;
-    quad1.transform = std::make_unique<Geom::Transform>();
-    quad1.material = std::make_unique<Geom::Material>();
-    quad1.mesh = std::make_unique<Geom::Mesh>();
-    *quad1.mesh = Geom::MeshFactory::Get().CreateMesh("quad");
-    quad1.transform->deltaPivot = {0.5f, 0.5f, 0.5f};
-    quad1.transform->position = {0.5f, 0.5f, 0.0f};
-    quad1.material->shader = &myCustomShader;
+    Entity quad1;
+    quad1.mesh = MeshFactory::Get().CreateMesh("quad");
+    quad1.transform.deltaPivot = {0.5f, 0.5f, 0.5f};
+    quad1.transform.position = {0.5f, 0.5f, 0.0f};
+    quad1.transform.scale = {0.1f, 0.1f, 0.0f};
+    quad1.material.shader = &myCustomShader;
 
     OrthographicCamera camera;
     camera.left = 0;
@@ -66,7 +65,7 @@ int main() {
     camera.top = 0;
     camera.bottom = 1;
 
-    sr.UseCamera(&camera);
+    sr.SetCamera(&camera);
 
     constexpr uint32_t FPS = 120;
     float spf = 0.f;
@@ -100,19 +99,19 @@ int main() {
         }
 
 
-        if (window->KeyIsPressed(GAPI::KEY::ESCAPE)) {
+        if (window->KeyIsPressed(gapi::KEY::ESCAPE)) {
             break;
         }
 
-        if (window->KeyIsTapped(GAPI::KEY::R)) {
+        if (window->KeyIsTapped(gapi::KEY::R)) {
             myCustomShader.HotReload();
         }
 
-        if (window->KeyIsPressed(GAPI::KEY::LEFT)) {
+        if (window->KeyIsPressed(gapi::KEY::LEFT)) {
             phi -= spd * spf;
         }
 
-        if (window->KeyIsPressed(GAPI::KEY::RIGHT)) {
+        if (window->KeyIsPressed(gapi::KEY::RIGHT)) {
             phi += spd * spf;
         }
 
@@ -121,6 +120,8 @@ int main() {
         myCustomShader.GetShaderProgram()->SetFloat2("u_Resolution", {window->GetWidth(), window->GetHeight()});
         myCustomShader.GetShaderProgram()->SetFloat("u_Time", getPassedTime(a));
         sr.DrawEntity(quad1);
+        quad1.transform.scale.x += 0.001f;
+        quad1.transform.scale.y += 0.001f;
 
         sr.EndDraw();
     }

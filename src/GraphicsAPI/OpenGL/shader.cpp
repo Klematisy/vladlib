@@ -9,7 +9,32 @@
 
 #include "preprocessor.h"
 
-std::string GAPI::parseFile(const std::string& filePath) {
+static void GLClearError() {
+    while (glGetError() != GL_NO_ERROR);
+}
+
+static bool GLLogError() {
+    while (GLenum error = glGetError()) {
+        LOGERR("OpenGL Error" + TO_STR(error));
+        return false;
+    }
+    return true;
+}
+
+#define GlCall(x) GLClearError(); \
+                  x;              \
+                  GLLogError();
+
+static void GLLogAllErrors() {
+    while (1) {
+        GLenum error = glGetError();
+        if (error == GL_NO_ERROR) break;
+        LOGERR("OpenGL Error" + TO_STR(error));
+    }
+}
+
+
+std::string gapi::parseFile(const std::string& filePath) {
     std::ifstream file(filePath);
     using namespace std::string_literals;
     std::string ch;
@@ -27,17 +52,17 @@ std::string GAPI::parseFile(const std::string& filePath) {
     return result;
 }
 
-std::string GAPI::getShaderTypeInStr(GAPI::SHADER_TYPE type) {
+std::string gapi::getShaderTypeInStr(gapi::SHADER_TYPE type) {
     switch (type) {
-        case GAPI::SHADER_TYPE::VERTEX:   return "VERTEX";   break;
-        case GAPI::SHADER_TYPE::FRAGMENT: return "FRAGMENT"; break;
-        case GAPI::SHADER_TYPE::COMPUTE:  return "COMPUTE";  break;
-        case GAPI::SHADER_TYPE::GEOMETRY: return "GEOMETRY"; break;
+        case gapi::SHADER_TYPE::VERTEX:   return "VERTEX";   break;
+        case gapi::SHADER_TYPE::FRAGMENT: return "FRAGMENT"; break;
+        case gapi::SHADER_TYPE::COMPUTE:  return "COMPUTE";  break;
+        case gapi::SHADER_TYPE::GEOMETRY: return "GEOMETRY"; break;
     }
     return "";
 }
 
-ShaderOpenGL::ShaderOpenGL(std::string filePath, GAPI::SHADER_TYPE shaderType)
+ShaderGL::ShaderGL(std::string filePath, gapi::SHADER_TYPE shaderType)
     : Shader()
 {
     m_Id = glCreateShader(GL::SHADER_TYPE[std::countr_zero(u32(shaderType))]);
@@ -45,7 +70,7 @@ ShaderOpenGL::ShaderOpenGL(std::string filePath, GAPI::SHADER_TYPE shaderType)
     m_ShaderType = shaderType;
 }
 
-ShaderOpenGL::ShaderOpenGL(ShaderOpenGL&& other) noexcept {
+ShaderGL::ShaderGL(ShaderGL&& other) noexcept {
     m_ShaderType = other.m_ShaderType;
     m_FilePath = other.m_FilePath;
     m_Id = other.m_Id;
@@ -54,7 +79,7 @@ ShaderOpenGL::ShaderOpenGL(ShaderOpenGL&& other) noexcept {
     other.m_Id = 0;
 }
 
-ShaderOpenGL& ShaderOpenGL::operator=(ShaderOpenGL&& other) noexcept {
+ShaderGL& ShaderGL::operator=(ShaderGL&& other) noexcept {
     m_ShaderType = other.m_ShaderType;
     m_FilePath = other.m_FilePath;
     m_Id = other.m_Id;
@@ -64,12 +89,11 @@ ShaderOpenGL& ShaderOpenGL::operator=(ShaderOpenGL&& other) noexcept {
     return *this;
 }
 
-ShaderOpenGL::~ShaderOpenGL() {
-    if (m_Id != 0)
-        glDeleteShader(m_Id);
+ShaderGL::~ShaderGL() {
+    if (m_Id != 0) GlCall(glDeleteShader(m_Id));
 }
 
-void ShaderCompilerOpenGL::convertErrorLogToReadable(const std::vector<PreProcessor::FileField>& fields, i32 i) {
+void ShaderCompilerGL::convertErrorLogToReadable(const std::vector<PreProcessor::FileField>& fields, i32 i) {
     m_ErrorLog.erase(i, 7);
 
     std::string columnStr;
@@ -127,8 +151,8 @@ void ShaderCompilerOpenGL::convertErrorLogToReadable(const std::vector<PreProces
     m_ErrorLog.insert(i, result_err);
 }
 
-void ShaderCompilerOpenGL::Compile(Shader* shader) {
-    ShaderOpenGL* shaderInstance = (ShaderOpenGL*)shader;
+void ShaderCompilerGL::Compile(Shader* shader) {
+    ShaderGL* shaderInstance = (ShaderGL*)shader;
 
     auto shaderFields = preprocessAndDivideFile(shaderInstance->m_FilePath);
     for (i32 i = precompiledOptions.size() - 1; 0 <= i; i--) {
@@ -158,8 +182,8 @@ void ShaderCompilerOpenGL::Compile(Shader* shader) {
      */
 
     const char* resultCSTR = resultSrc.c_str();
-    glShaderSource(shaderInstance->m_Id, 1, &resultCSTR, nullptr);
-    glCompileShader(shaderInstance->m_Id);
+    GlCall(glShaderSource(shaderInstance->m_Id, 1, &resultCSTR, nullptr));
+    GlCall(glCompileShader(shaderInstance->m_Id));
     if (CheckShaderErrors(shaderInstance) == -1) {
         std::string columnStr;
         std::string lineStr;
@@ -178,16 +202,16 @@ void ShaderCompilerOpenGL::Compile(Shader* shader) {
     }
 }
 
-i32 ShaderCompilerOpenGL::CheckShaderErrors(Shader* shader) {
+i32 ShaderCompilerGL::CheckShaderErrors(Shader* shader) {
     using namespace std::string_literals;
-    ShaderOpenGL* shaderInstance = (ShaderOpenGL*)shader;
+    ShaderGL* shaderInstance = (ShaderGL*)shader;
     int result;
-    glGetShaderiv(shaderInstance->m_Id, GL_COMPILE_STATUS, &result);
+    GlCall(glGetShaderiv(shaderInstance->m_Id, GL_COMPILE_STATUS, &result));
     if (!result) {
         int length;
-        glGetShaderiv(shaderInstance->m_Id, GL_INFO_LOG_LENGTH, &length);
+        GlCall(glGetShaderiv(shaderInstance->m_Id, GL_INFO_LOG_LENGTH, &length));
         char* message = (char*)malloc(length);
-        glGetShaderInfoLog(shaderInstance->m_Id, length, &length, message);
+        GlCall(glGetShaderInfoLog(shaderInstance->m_Id, length, &length, message));
         LOGERR("SHADER : Failed to compile "s + getShaderTypeInStr(shaderInstance->m_ShaderType) + " shader!");
         m_ErrorLog = message;
         free(message);
@@ -197,7 +221,7 @@ i32 ShaderCompilerOpenGL::CheckShaderErrors(Shader* shader) {
 }
 
 
-ShaderProgramOpenGL& ShaderProgramOpenGL::operator=(ShaderProgramOpenGL&& other) {
+ShaderProgramGL& ShaderProgramGL::operator=(ShaderProgramGL&& other) {
     m_ShaderProgram = other.m_ShaderProgram;
     m_AttachedShaders = std::move(other.m_AttachedShaders);
     m_UniformLocations = std::move(other.m_UniformLocations);
@@ -207,7 +231,7 @@ ShaderProgramOpenGL& ShaderProgramOpenGL::operator=(ShaderProgramOpenGL&& other)
     return *this;
 }
 
-ShaderProgramOpenGL& ShaderProgramOpenGL::operator=(const ShaderProgramOpenGL& other) {
+ShaderProgramGL& ShaderProgramGL::operator=(const ShaderProgramGL& other) {
     m_ShaderProgram = other.m_ShaderProgram;
     m_AttachedShaders = other.m_AttachedShaders;
     m_UniformLocations = other.m_UniformLocations;
@@ -215,105 +239,105 @@ ShaderProgramOpenGL& ShaderProgramOpenGL::operator=(const ShaderProgramOpenGL& o
     return *this;
 }
 
-ShaderProgramOpenGL::ShaderProgramOpenGL() {
+ShaderProgramGL::ShaderProgramGL() {
     m_ShaderProgram = glCreateProgram();
 }
 
-ShaderProgramOpenGL::~ShaderProgramOpenGL() {
+ShaderProgramGL::~ShaderProgramGL() {
     UnBind();
-    glDeleteProgram(m_ShaderProgram);
+    GlCall(glDeleteProgram(m_ShaderProgram));
 }
 
-void ShaderProgramOpenGL::LinkProgram() {
+void ShaderProgramGL::LinkProgram() {
     if (m_ShaderProgram != 0) {
         UnBind();
-        glDeleteProgram(m_ShaderProgram);
+        GlCall(glDeleteProgram(m_ShaderProgram));
         m_ShaderProgram = glCreateProgram();
     }
 
     for (auto& shader : m_AttachedShaders) {
         if (shader) {
-            ShaderOpenGL* shaderInstance = (ShaderOpenGL*)shader;
-            glAttachShader(m_ShaderProgram, shaderInstance->m_Id);
+            ShaderGL* shaderInstance = (ShaderGL*)shader;
+            GlCall(glAttachShader(m_ShaderProgram, shaderInstance->m_Id));
         } else {
             LOGERR("Shader Linker: shader is dead!");
         }
     }
 
-    glLinkProgram(m_ShaderProgram);
+    GlCall(glLinkProgram(m_ShaderProgram));
     CheckLinkingErrors();
 }
 
-i32 ShaderProgramOpenGL::CheckLinkingErrors() const {
+i32 ShaderProgramGL::CheckLinkingErrors() const {
     int result;
-    glGetProgramiv(m_ShaderProgram, GL_LINK_STATUS, &result);
+    GlCall(glGetProgramiv(m_ShaderProgram, GL_LINK_STATUS, &result));
     if (!result) {
         int length;
-        glGetProgramiv(m_ShaderProgram, GL_INFO_LOG_LENGTH, &length);
+        GlCall(glGetProgramiv(m_ShaderProgram, GL_INFO_LOG_LENGTH, &length));
         char* message = (char*)malloc(length * sizeof(char));
-        glGetProgramInfoLog(m_ShaderProgram, length, nullptr, message);
+        GlCall(glGetProgramInfoLog(m_ShaderProgram, length, nullptr, message));
         LOGERR("SHADER PROGRAM: Failed to link program!");
         free(message);
     }
 }
 
-void ShaderProgramOpenGL::AttachShader(const Shader* shader) {
+void ShaderProgramGL::AttachShader(const Shader* shader) {
     m_AttachedShaders.push_back(shader);
 }
 
-void ShaderProgramOpenGL::Bind() const {
+void ShaderProgramGL::Bind() const {
     if (m_ShaderProgram == 0)
         LOGWARN("SHADER PROGRAM: This sp doesn't exist!"); // TODO: improve this log in a future
 
     assert(m_ShaderProgram != 0);
 
-    glUseProgram(m_ShaderProgram);
+    GlCall(glUseProgram(m_ShaderProgram));
 }
 
-void ShaderProgramOpenGL::UnBind() const {
-    glUseProgram(0);
+void ShaderProgramGL::UnBind() const {
+    GlCall(glUseProgram(0));
 }
 
-void ShaderProgramOpenGL::ClearShaders() {
+void ShaderProgramGL::ClearShaders() {
     m_AttachedShaders.clear();
 }
 
 
 
 
-int ShaderProgramOpenGL::GetUniformLocation(const std::string& name) const {
+int ShaderProgramGL::GetUniformLocation(const std::string& name) const {
     if (m_UniformLocations.find(name) == m_UniformLocations.end())
         m_UniformLocations[name] = glGetUniformLocation(m_ShaderProgram, name.c_str());
 
     return m_UniformLocations[name];
 }
 
-void ShaderProgramOpenGL::SetInt(const std::string& name, int value) const {
+void ShaderProgramGL::SetInt(const std::string& name, int value) const {
     Bind();
-    glUniform1i(GetUniformLocation(name), value);
+    GlCall(glUniform1i(GetUniformLocation(name), value));
     UnBind();
 }
 
-void ShaderProgramOpenGL::SetFloat(const std::string& name, float value) const {
+void ShaderProgramGL::SetFloat(const std::string& name, float value) const {
     Bind();
-    glUniform1f(GetUniformLocation(name), value);
+    GlCall(glUniform1f(GetUniformLocation(name), value));
     UnBind();
 }
 
-void ShaderProgramOpenGL::SetFloat2(const std::string& name, const glm::vec2& value) const {
+void ShaderProgramGL::SetFloat2(const std::string& name, const glm::vec2& value) const {
     Bind();
-    glUniform2f(GetUniformLocation(name), value.x, value.y);
+    GlCall(glUniform2f(GetUniformLocation(name), value.x, value.y));
     UnBind();
 }
 
-void ShaderProgramOpenGL::SetIntArray(const std::string& name, uint32_t count, const int* value) const {
+void ShaderProgramGL::SetIntArray(const std::string& name, uint32_t count, const int* value) const {
     Bind();
-    glUniform1iv(GetUniformLocation(name), count, value);
+    GlCall(glUniform1iv(GetUniformLocation(name), count, value));
     UnBind();
 }
 
-void ShaderProgramOpenGL::SetMatrixFloat4(const std::string& name, const float* value_ptr) const {
+void ShaderProgramGL::SetMatrixFloat4(const std::string& name, const float* value_ptr) const {
     Bind();
-    glUniformMatrix4fv(GetUniformLocation(name), 1, GL_FALSE, value_ptr);
+    GlCall(glUniformMatrix4fv(GetUniformLocation(name), 1, GL_FALSE, value_ptr));
     UnBind();
 }

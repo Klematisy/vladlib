@@ -20,19 +20,19 @@ static const i32 KEY_ARRAY[] {
 };
 
 
-namespace GAPI {
+namespace gapi {
     u0 initGraphicsContext(u32 majorV, u32 minorV) {
         auto& context = ContextAPIInfo::Get();
-        context.m_MajorV = majorV;
-        context.m_MinorV = minorV;
+        context.r_MajorV = majorV;
+        context.r_MinorV = minorV;
     }
 }
 
 static u0 initGLFWOpenGLContext() {
-    auto& context = GAPI::ContextAPIInfo::Get();
+    auto& context = gapi::ContextAPIInfo::Get();
 
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, context.GetMajorV());
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, context.GetMinorV());
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, context.r_MajorV);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, context.r_MinorV);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
 }
@@ -41,7 +41,7 @@ static i32 initOpenGL() {
     return glewInit();
 }
 
-using namespace GAPI;
+using namespace gapi;
 
 WindowGLFW::WindowGLFW(uint32_t width, uint32_t height, const std::string& name)
 {
@@ -146,11 +146,11 @@ u0 WindowGLFW::VSync(bool turn) {
     glfwSwapInterval(turn);
 }
 
-bool WindowGLFW::KeyIsPressed(GAPI::KEY key) {
+bool WindowGLFW::KeyIsPressed(gapi::KEY key) {
     return glfwGetKey(m_Window, KEY_ARRAY[static_cast<int>(key)]) == GLFW_PRESS;
 }
 
-bool WindowGLFW::KeyIsTapped(GAPI::KEY key) {
+bool WindowGLFW::KeyIsTapped(gapi::KEY key) {
     bool result = glfwGetKey(m_Window, KEY_ARRAY[static_cast<int>(key)]) == GLFW_PRESS;
     if (result == !m_KeyTapped && result) {
         m_KeyTapped = true;

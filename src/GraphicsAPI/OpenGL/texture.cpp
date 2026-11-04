@@ -27,40 +27,40 @@ static const i32 stbi_init = []() {
     return 0;
 }();
 
-Texture2DOpenGL::Texture2DOpenGL()
+Texture2DGL::Texture2DGL()
     : Texture2D()
 {
     glGenTextures(1, &m_ID);
 }
 
-Texture2DOpenGL::Texture2DOpenGL(Texture2DOpenGL&& other)
+Texture2DGL::Texture2DGL(Texture2DGL&& other)
     : Texture2D()
 {
     m_ID = other.m_ID;
     other.m_ID = 0;
 }
 
-Texture2DOpenGL::~Texture2DOpenGL() {
+Texture2DGL::~Texture2DGL() {
     glDeleteTextures(1, &m_ID);
 }
 
-Texture2DOpenGL& Texture2DOpenGL::operator=(Texture2DOpenGL&& other) {
+Texture2DGL& Texture2DGL::operator=(Texture2DGL&& other) {
     m_ID = other.m_ID;
     other.m_ID = 0;
 
     return *this;
 }
 
-void Texture2DOpenGL::Bind(u32 slot) const {
+void Texture2DGL::Bind(u32 slot) const {
     glActiveTexture(slot);
     glBindTexture(GL_TEXTURE_2D, m_ID);
 }
 
-void Texture2DOpenGL::UnBind() const {
+void Texture2DGL::UnBind() const {
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
-void Texture2DOpenGL::Upload(const ImageInfo &info) {
+void Texture2DGL::Upload(const ImageInfo &info) {
     Bind();
 
     auto& tp = r_TexParameters;
@@ -87,13 +87,13 @@ void Texture2DOpenGL::Upload(const ImageInfo &info) {
 }
 
 
-TextureArrayOpenGL::TextureArrayOpenGL()
+TextureArrayGL::TextureArrayGL()
     : TextureArray()
 {
     glGenTextures(1, &m_ID);
 }
 
-TextureArrayOpenGL::TextureArrayOpenGL(TextureArrayOpenGL&& other) noexcept
+TextureArrayGL::TextureArrayGL(TextureArrayGL&& other) noexcept
     : TextureArray()
 {
     r_Width = other.r_Width;
@@ -107,7 +107,7 @@ TextureArrayOpenGL::TextureArrayOpenGL(TextureArrayOpenGL&& other) noexcept
     other.m_ID = 0;
 }
 
-TextureArrayOpenGL& TextureArrayOpenGL::operator=(TextureArrayOpenGL&& other) {
+TextureArrayGL& TextureArrayGL::operator=(TextureArrayGL&& other) {
     r_Width = other.r_Width;
     r_Height = other.r_Height;
     r_Layers = other.r_Layers;
@@ -121,11 +121,11 @@ TextureArrayOpenGL& TextureArrayOpenGL::operator=(TextureArrayOpenGL&& other) {
     return *this;
 }
 
-TextureArrayOpenGL::~TextureArrayOpenGL() {
+TextureArrayGL::~TextureArrayGL() {
     glDeleteTextures(1, &m_ID);
 }
 
-void TextureArrayOpenGL::Init(u32 width, u32 height, u32 layers, const TextureParameters& tp) {
+void TextureArrayGL::Init(u32 width, u32 height, u32 layers, const TextureParameters& tp) {
     Bind();
 
     r_Width = width;
@@ -153,7 +153,7 @@ void TextureArrayOpenGL::Init(u32 width, u32 height, u32 layers, const TexturePa
     UnBind();
 }
 
-void TextureArrayOpenGL::AddImage(const ImageInfo& info, u32 xOffset, u32 yOffset, u32 slot)
+void TextureArrayGL::AddImage(const ImageInfo& info, u32 xOffset, u32 yOffset, u32 slot)
 {
     if (slot >= r_Layers) {
         LOGERR("TEXTURE ARRAY OPENGL: Slot index out of range!");
@@ -172,15 +172,15 @@ void TextureArrayOpenGL::AddImage(const ImageInfo& info, u32 xOffset, u32 yOffse
                     GL::FORMAT[TO_INT(FORMAT::RGBA)], GL::ConvertAPITypeToGlType(API_TYPE::UCHAR), info.r_Bitmap.data);
 }
 
-void TextureArrayOpenGL::Bind(u32 slot) const {
+void TextureArrayGL::Bind(u32 slot) const {
     if (m_ID == 0) {
-        LOGERR("TextureArrayOpenGL is empty!");
+        LOGERR("TextureArrayGL is empty!");
         return;
     }
     glActiveTexture(slot);
     glBindTexture(GL_TEXTURE_2D_ARRAY, m_ID);
 }
 
-void TextureArrayOpenGL::UnBind() const {
+void TextureArrayGL::UnBind() const {
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
 }

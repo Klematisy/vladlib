@@ -38,7 +38,7 @@ struct Rectangled {
 };
 
 class Range {
-public:
+PUBLIC
     inline Range() = default;
 
     inline Range(u32 size) {
@@ -85,18 +85,25 @@ READONLY
 
 template<class T>
 struct ArrayObject {
-    const T* data = nullptr;
+    T* data = nullptr;
     u32 size = 0;
 };
 
 template<class T>
+struct MatrixObject {
+    T* data = nullptr;
+    u32 w = 0;
+    u32 h = 0;
+};
+
+template<class T>
 class HeapArray {
-public:
+PUBLIC
     inline HeapArray() = default;
 
     inline u0 Resize(u32 size) {
         m_Range = Range(sizeof(T) * size);
-        m_Size = size;
+        r_Size = size;
     }
 
     inline u0 Reverse(u32 size) {
@@ -108,15 +115,23 @@ public:
     }
 
     inline u0 PushBack(T element) {
-        m_Range.data[sizeof(T) * m_Size++] = element;
+        m_Range.data[sizeof(T) * r_Size++] = element;
     }
 
     inline u0 Clear() {
-        m_Size = 0;
+        r_Size = 0;
+    }
+
+    inline T* data() {
+        return (T*)m_Range.data;
+    }
+
+    inline const T* data() const {
+        return (const T*)m_Range.data;
     }
 
     inline T& operator[](u32 i) {
-        if (m_Size < i) {
+        if (r_Size < i) {
             return *(T*)m_Range.data;
         }
 
@@ -124,12 +139,13 @@ public:
     }
 
     inline const T& operator[](u32 i) const {
-        if (m_Size < i) {
+        if (r_Size < i) {
             return *(T*)m_Range.data;
         }
-        return *(T*)m_Range.data + sizeof(T) * i;
+        return *(T*)(m_Range.data + sizeof(T) * i);
     }
-private:
+READONLY
+    u32 r_Size = 0;
+PRIVATE
     Range m_Range;
-    u32 m_Size = 0;
 };

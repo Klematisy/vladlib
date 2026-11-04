@@ -15,7 +15,6 @@ set(Linux   "${CMAKE_SYSTEM_NAME}" STREQUAL "Linux")
 set(Windows "${CMAKE_SYSTEM_NAME}" STREQUAL "Windows")
 
 set(GraphicsAPI_DIR   "${CMAKE_SOURCE_DIR}/src/GraphicsAPI")
-set(GeometryDIR       "${CMAKE_SOURCE_DIR}/src/Geometry")
 set(FontGeneratorDIR  "${CMAKE_SOURCE_DIR}/src/FontGenerator")
 set(LoggerDIR         "${CMAKE_SOURCE_DIR}/src/Logger")
 set(DrawDIR           "${CMAKE_SOURCE_DIR}/src/DrawUtils")
@@ -44,13 +43,11 @@ add_library(vladlib ${LINKING_TYPE})
 
 add_subdirectory(${GraphicsAPI_DIR})
 add_subdirectory(${FontGeneratorDIR})
-add_subdirectory(${GeometryDIR})
 add_subdirectory(${LoggerDIR})
 add_subdirectory(${DrawDIR})
 
 add_dependencies(vladlib GraphicsAPI)
 add_dependencies(vladlib FontGenerator)
-add_dependencies(vladlib Geometry)
 add_dependencies(vladlib Logger)
 add_dependencies(vladlib DrawUtils)
 
@@ -84,7 +81,6 @@ set(LINK_LIBRARIES
 
     GraphicsAPI
     FontGenerator
-    Geometry
     Logger
     DrawUtils
 )
@@ -119,6 +115,11 @@ endif()
 
 if (${BUILD_TEST})
     project(VLADLIB_TEST)
+    
+    add_subdirectory("${CMAKE_SOURCE_DIR}/src/Test/vladoom/")
+    
     add_executable(VLADLIB_TEST src/Test/main.cpp)
-    target_link_libraries(VLADLIB_TEST vladlib)
+    # add_dependencies(VLADLIB_TEST vladoom)
+    
+    target_link_libraries(VLADLIB_TEST vladlib vladoom)
 endif ()

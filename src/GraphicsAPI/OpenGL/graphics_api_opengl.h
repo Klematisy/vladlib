@@ -2,77 +2,100 @@
 
 #include "../graphics_api.h"
 #include "GraphicsAPI/OpenGL/preprocessor.h"
+#include "GraphicsAPI/common.h"
+#include "GraphicsAPI/graphics_api_types.h"
 
-using namespace GAPI;
+using namespace gapi;
 
-class VertexBufferOpenGL : public VertexBuffer {
-public:
-    VertexBufferOpenGL() = delete;
-    VertexBufferOpenGL(GAPI::DRAW_TYPE drawType, u32 size, const u0* data);
-    ~VertexBufferOpenGL();
+class VertexBufferGL {
+PUBLIC
+    gapi::DRAW_TYPE drawType;
+    u32 capacity = 0;
+    u32 id = 0;
+};
 
-    VertexBufferOpenGL& operator=(VertexBufferOpenGL&& other);
+class ElementBufferGL {
+PUBLIC
+    u32 count = 0;
+    u32 capacity = 0;
+    DRAW_TYPE drawType;
+    u32 id = 0;
+};
 
-    u0 PutData(const u0* data, u32 size) override;
+struct LayoutData {
+    u32 size = 0;
+    u32 offset = 0;
+    gapi::API_TYPE type = gapi::API_TYPE::INT;
+};
+
+class VertexArrayLayoutGL {
+PUBLIC
+    template<class T>
+    u0 Add(u32 i) {
+        r_Layouts.push_back({i, r_Offset});
+        r_Offset += i * sizeof(T);
+    }
+
+    template<>
+    u0 Add<f32>(u32 i) {
+        r_Layouts.push_back({i, r_Offset, gapi::API_TYPE::FLOAT});
+        r_Offset += i * sizeof(f32);
+    }
+
+    template<>
+    u0 Add<unsigned int>(u32 i) {
+        r_Layouts.push_back({i, r_Offset, gapi::API_TYPE::UINT});
+        r_Offset += i * sizeof(unsigned int);
+    }
+
+    template<>
+    u0 Add<unsigned char>(u32 i) {
+        r_Layouts.push_back({i, r_Offset, gapi::API_TYPE::UCHAR});
+        r_Offset += i;
+    }
+
+
+READONLY
+    u32 r_Offset = 0;
+    std::vector<LayoutData> r_Layouts;
+};
+
+class VertexArrayGL {
+PUBLIC
+    VertexArrayGL& operator=(VertexArrayGL&& other);
+    u32 id = 0;
+};
+
+u0 addElementBuffer(VertexArrayGL& va, const ElementBufferGL& vb);
+u0 addVertexBuffer(VertexArrayGL& va, const VertexArrayLayoutGL& layout, const VertexBufferGL& vb);
+
+class RenderbufferGL : public Renderbuffer {
+PUBLIC
+    RenderbufferGL();
+    ~RenderbufferGL();
+
+    u0 Init(u32 width, u32 height, gapi::INTERNAL_FORMAT depthStencil) override;
+
     u0 Bind() const override;
     u0 UnBind() const override;
 };
 
-class ElementBufferOpenGL : public ElementBuffer {
-public:
-    ElementBufferOpenGL() = delete;
-    ElementBufferOpenGL(GAPI::DRAW_TYPE drawType, u32 count, const u0* data);
-    ~ElementBufferOpenGL();
-
-    ElementBufferOpenGL& operator=(ElementBufferOpenGL&& other);
-
-    u0 PutData(const u0* data, u32 count) override;
-    u0 Bind() const override;
-    u0 UnBind() const override;
-    u32 GetCount() const override;
-};
-
-
-class VertexArrayOpenGL : public VertexArray {
-public:
-    VertexArrayOpenGL();
-    ~VertexArrayOpenGL();
-    VertexArrayOpenGL& operator=(VertexArrayOpenGL&& other);
-
-    u0 Bind() const override;
-    u0 UnBind() const override;
-    u0 AddElementBuffer(const ElementBuffer& vb) override;
-    u0 AddVertexBuffer(const VertexArrayLayout& layout, const VertexBuffer& vb) override;
-};
-
-class FramebufferOpenGL : public Framebuffer {
-public:
-    FramebufferOpenGL();
-    ~FramebufferOpenGL();
+class FramebufferGL : public Framebuffer {
+PUBLIC
+    FramebufferGL();
+    ~FramebufferGL();
 
     u0 Bind() const override;
     u0 UnBind() const override;
 };
 
+class Texture2DGL : public Texture2D {
+PUBLIC
+    Texture2DGL();
+    ~Texture2DGL();
 
-class RenderbufferOpenGL : public Renderbuffer {
-public:
-    RenderbufferOpenGL();
-    ~RenderbufferOpenGL();
-
-    u0 Init(u32 width, u32 height, GAPI::INTERNAL_FORMAT depthStencil) override;
-
-    u0 Bind() const override;
-    u0 UnBind() const override;
-};
-
-class Texture2DOpenGL : public Texture2D {
-public:
-    Texture2DOpenGL();
-    ~Texture2DOpenGL();
-
-    Texture2DOpenGL& operator=(Texture2DOpenGL&& other);
-    Texture2DOpenGL(Texture2DOpenGL&& other);
+    Texture2DGL& operator=(Texture2DGL&& other);
+    Texture2DGL(Texture2DGL&& other);
 
     u0 Upload(const ImageInfo& info) override;
 
@@ -80,12 +103,12 @@ public:
     u0 UnBind() const override;
 };
 
-class TextureArrayOpenGL : public TextureArray {
-public:
-    TextureArrayOpenGL();
-    TextureArrayOpenGL(TextureArrayOpenGL&& other) noexcept;
-    TextureArrayOpenGL& operator=(TextureArrayOpenGL&& other);
-    ~TextureArrayOpenGL();
+class TextureArrayGL : public TextureArray {
+PUBLIC
+    TextureArrayGL();
+    TextureArrayGL(TextureArrayGL&& other) noexcept;
+    TextureArrayGL& operator=(TextureArrayGL&& other);
+    ~TextureArrayGL();
 
     u0 Init(u32 width, u32 height, u32 layersCount, const TextureParameters& tp = {}) override;
     u0 AddImage(const ImageInfo& info, u32 xOffset, u32 yOffset, u32 slot) override;
@@ -95,33 +118,33 @@ public:
 };
 
 
-class ShaderOpenGL : public Shader {
-    friend class ShaderCompilerOpenGL;
-    friend class ShaderProgramOpenGL;
-public:
-    ShaderOpenGL(ShaderOpenGL&& other) noexcept;
-    ShaderOpenGL& operator=(ShaderOpenGL&& other) noexcept;
+class ShaderGL : public Shader {
+    friend class ShaderCompilerGL;
+    friend class ShaderProgramGL;
+PUBLIC
+    ShaderGL(ShaderGL&& other) noexcept;
+    ShaderGL& operator=(ShaderGL&& other) noexcept;
 
-    ShaderOpenGL(std::string filePath, GAPI::SHADER_TYPE shaderType);
-    ~ShaderOpenGL();
+    ShaderGL(std::string filePath, gapi::SHADER_TYPE shaderType);
+    ~ShaderGL();
 };
 
-class ShaderCompilerOpenGL : public ShaderCompiler {
-public:
+class ShaderCompilerGL : public ShaderCompiler {
+PUBLIC
     u0 Compile(Shader* shader) override;
-private:
+PRIVATE
     void convertErrorLogToReadable(const std::vector<PreProcessor::FileField>& fields, i32 i);
     i32 CheckShaderErrors(Shader* shader) override;
     mutable std::string m_ErrorLog;
 };
 
-class ShaderProgramOpenGL : public ShaderProgram {
-public:
-    ShaderProgramOpenGL();
-    ~ShaderProgramOpenGL();
+class ShaderProgramGL : public ShaderProgram {
+PUBLIC
+    ShaderProgramGL();
+    ~ShaderProgramGL();
 
-    ShaderProgramOpenGL& operator=(const ShaderProgramOpenGL& other);
-    ShaderProgramOpenGL& operator=(ShaderProgramOpenGL&& other);
+    ShaderProgramGL& operator=(const ShaderProgramGL& other);
+    ShaderProgramGL& operator=(ShaderProgramGL&& other);
 
     u0 Bind() const override;
     u0 UnBind() const override;
@@ -138,14 +161,21 @@ public:
     u0 SetMatrixFloat4(const std::string& name, const float* value_ptr) const override;
     //-----------------------------UNIFORMS-----------------------------//
 
-private:
+PRIVATE
     i32 GetUniformLocation(const std::string& name) const override;
     i32 CheckLinkingErrors() const override;
 };
 
+class RendererGL : public RendererInstance {
+PUBLIC
+    RendererGL();
+    ~RendererGL();
 
-class RendererOpenGL : public Renderer {
-public:
     u0 Draw(const RenderItem& item) override;
     u0 Clear(CLEAR_BUFFER_BIT bits) override;
+
+PRIVATE
+    VertexBufferGL m_vb;
+    ElementBufferGL m_eb;
+    VertexArrayGL m_va;
 };

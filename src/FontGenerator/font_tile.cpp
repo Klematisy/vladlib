@@ -47,10 +47,10 @@ void FontTile::CreateAtlas(const Charset& chset, msdfgen::FontHandle* m_Font) {
 
     m_FontTileInfo.tex.Init(atlasWidth, atlasHeight, 4, std::move(bitmap));
     m_FontTileInfo.tex.texParams = {
-        .magFilter = GAPI::TEXTURE_PARAM::LINEAR,
-        .minFilter = GAPI::TEXTURE_PARAM::LINEAR,
-        .wrapS = GAPI::TEXTURE_PARAM::CLAMP_TO_EDGE,
-        .wrapT = GAPI::TEXTURE_PARAM::CLAMP_TO_EDGE,
+        .magFilter = gapi::TEXTURE_PARAM::LINEAR,
+        .minFilter = gapi::TEXTURE_PARAM::LINEAR,
+        .wrapS = gapi::TEXTURE_PARAM::CLAMP_TO_EDGE,
+        .wrapT = gapi::TEXTURE_PARAM::CLAMP_TO_EDGE,
     };
 }
 

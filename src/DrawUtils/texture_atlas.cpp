@@ -12,7 +12,7 @@ using map = std::unordered_map<KEY, VALUE>;
 
 VLADLIB_NAMESPACE_OPEN
 
-bool Slot::PushBack(const GAPI::ImageInfo* texture) {
+bool Slot::PushBack(const gapi::ImageInfo* texture) {
     if (m_Pen.x + texture->r_Width > m_W) {
         m_Pen.x = 0;
         m_Pen.y += m_MaxRowH;
@@ -25,7 +25,7 @@ bool Slot::PushBack(const GAPI::ImageInfo* texture) {
 
     TexInfoPtr info = std::make_shared<TexInfo>();
 
-    Rectangle atlasBounds {
+    Rectanglef atlasBounds {
         (float)m_Pen.x           / (float) m_W,
         (float)m_Pen.y           / (float) m_H,
         (float)texture->r_Width  / (float) m_W,
@@ -42,7 +42,7 @@ bool Slot::PushBack(const GAPI::ImageInfo* texture) {
     return true;
 }
 
-TexInfoPtr Slot::GetTexInfo(const GAPI::ImageInfo* texture) const {
+TexInfoPtr Slot::GetTexInfo(const gapi::ImageInfo* texture) const {
     const auto& iter = m_Textures.find(texture);
 
     if (iter == m_Textures.cend()) return nullptr;
@@ -62,7 +62,7 @@ uint32_t Slot::GetSlotHeight() const { return m_H; }
 
 
 
-TextureAtlas::TextureAtlas(GAPI::TextureArrayPTR textureObject)
+TextureAtlas::TextureAtlas(gapi::TextureArrayPTR textureObject)
         : m_TextureObject(std::move(textureObject))
 {
     m_Slots.resize(m_TextureObject->r_Layers);
@@ -70,7 +70,7 @@ TextureAtlas::TextureAtlas(GAPI::TextureArrayPTR textureObject)
         it.SetSlotSize(m_TextureObject->r_Width, m_TextureObject->r_Height);
 }
 
-TexInfoConstRef TextureAtlas::GetTexInfo(const GAPI::ImageInfo* texture) {
+TexInfoConstRef TextureAtlas::GetTexInfo(const gapi::ImageInfo* texture) {
 //    if (!texture->GetBitmap()) { //TODO: подумать над этим
 //        Logger::LogErr("Texture Atlas", "The texture doesn't exist!");
 //        return m_SingleTexture;
@@ -85,9 +85,9 @@ TexInfoConstRef TextureAtlas::GetTexInfo(const GAPI::ImageInfo* texture) {
             info = slot.GetTexInfo(texture);
             info->atlasSlot = i;
 
-            const Rectangle& ab = info->atlasBounds;
+            const Rectanglef& ab = info->atlasBounds;
 
-            auto* texArr = (GAPI::TextureArray*) m_TextureObject.get();
+            auto* texArr = (gapi::TextureArray*) m_TextureObject.get();
 
             float w = (float) texArr->r_Width;
             float h = (float) texArr->r_Height;
@@ -106,7 +106,7 @@ TexInfoConstRef TextureAtlas::GetTexInfo(const GAPI::ImageInfo* texture) {
     return &m_SingleTexture;
 }
 
-const GAPI::TextureArray* TextureAtlas::GetTextureObject() const {
+const gapi::TextureArray* TextureAtlas::GetTextureObject() const {
     return m_TextureObject.get();
 }
 

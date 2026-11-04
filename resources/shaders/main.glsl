@@ -13,11 +13,15 @@ uniform float u_Time;
 uniform vec2 u_Resolution;
 
 #define VAN_GOGH
+// #define WAVE
+// #define FREQUENCY_MODULATION
 
 #if defined(VAN_GOGH)
 #include "van_gogh.glsl"
 #elif defined(WAVE)
 #include "wave.glsl"
+#elif defined(FREQUENCY_MODULATION)
+#include "fm.glsl"
 #else
 #include "anime_chan.glsl"
 #endif

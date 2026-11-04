@@ -1,9 +1,8 @@
-#include "mesh.h"
+#include "environment.h"
+#include "entity.h"
+#include "Logger/logger.h"
 
-#include <utility>
-
-VLADLIB_NAMESPACE_OPEN
-GEOM_NAMESPACE_OPEN
+VLADLIB_NAMESPACE_USING;
 
 Mesh::Mesh(const std::vector<glm::vec3>& points, const std::vector<uint32_t>& indices)
      : points(points), indices(indices)
@@ -51,10 +50,23 @@ Mesh MeshFactory::CreateMesh(const std::string& name) {
 void MeshFactory::init_quad() {
     AddMesh("quad", std::function<Mesh()> ([](){
         Mesh m({
-           { 0.0f, 0.0f, 0.0f },
            { 0.0f, 1.0f, 0.0f },
            { 1.0f, 1.0f, 0.0f },
            { 1.0f, 0.0f, 0.0f },
+           { 0.0f, 0.0f, 0.0f },
+        }, {
+             0, 1, 2,
+             2, 3, 0
+        });
+        return m;
+    }));
+
+    AddMesh("dauq", std::function<Mesh()> ([](){
+        Mesh m({
+           { 0.0f, 0.0f, 0.0f },
+           { 1.0f, 0.0f, 0.0f },
+           { 1.0f, 1.0f, 0.0f },
+           { 0.0f, 1.0f, 0.0f },
         }, {
              0, 1, 2,
              2, 3, 0
@@ -126,8 +138,3 @@ MeshFactory::MeshFactory() {
     init_quad();
     init_cube();
 }
-
-
-
-GEOM_NAMESPACE_CLOSE
-VLADLIB_NAMESPACE_CLOSE

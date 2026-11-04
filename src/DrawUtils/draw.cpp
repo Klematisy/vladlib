@@ -1,216 +1,71 @@
-#include <array>
+#include "glm/ext.hpp"
 
 #include "draw.h"
+#include "batch.h"
 #include "GraphicsAPI/common.h"
 #include "GraphicsAPI/graphics_api.h"
 #include "Logger/logger.h"
 
 VLADLIB_NAMESPACE_USING;
 
-Geom::Mesh TransformConfirmer::ConfirmMesh(const Geom::Mesh& m, const Geom::Transform& t) {
-    glm::mat4 tm(1.0f);
-    glm::vec3 deltaPivot = t.deltaPivot;
-
-    tm = glm::translate(tm, t.position);
-
-    tm = glm::rotate(tm, glm::radians(t.rotation.x), glm::vec3(1, 0, 0));
-    tm = glm::rotate(tm, glm::radians(t.rotation.y), glm::vec3(0, 1, 0));
-    tm = glm::rotate(tm, glm::radians(t.rotation.z), glm::vec3(0, 0, 1));
-
-    tm = glm::scale(tm, t.scale);
-    tm = glm::translate(tm, -deltaPivot);
-
-    std::vector<glm::vec3> points(m.points.size());
-    for (uint32_t i = 0; i < points.size(); i++) {
-        glm::vec4 point = {m.points[i], 1.0f};
-        points[i] = tm * point;
-    }
-
-    return {points, m.indices};
-}
-
-std::vector<glm::vec3> TransformConfirmer::ConfirmPoints(std::vector<glm::vec3> points, const Geom::Transform& t) {
-    glm::mat4 tm(1.0f);
-    glm::vec3 deltaPivot = t.deltaPivot;
-
-    tm = glm::translate(tm, t.position);
-
-    tm = glm::rotate(tm, glm::radians(t.rotation.x), glm::vec3(1, 0, 0));
-    tm = glm::rotate(tm, glm::radians(t.rotation.y), glm::vec3(0, 1, 0));
-    tm = glm::rotate(tm, glm::radians(t.rotation.z), glm::vec3(0, 0, 1));
-
-    tm = glm::scale(tm, t.scale);
-    tm = glm::translate(tm, -deltaPivot);
-
-    for (uint32_t i = 0; i < points.size(); i++) {
-        glm::vec4 point = {points[i], 1.0f};
-        points[i] = tm * point;
-    }
-
-    return points;
-}
-
-
-std::vector<Vertex> EntityToVerticesEvaluator::Convert(const Geom::Entity& e, const TexInfoConstRef& texInfo) {
-    if (e.mesh.points.empty()) return {};
-
-    TexInfo t;
-    if (texInfo.IsValid())
-        t = *texInfo;
-    else
-        t = TexInfo::SimpleTex();
-
-    ArrayObject<glm::vec3> pointsArr {e.mesh.points.data(),            (u32)e.mesh.points.size()           };
-    ArrayObject<glm::vec2> uvArr     {e.material.uvCoordinates.data(), (u32)e.material.uvCoordinates.size()};
-    ArrayObject<glm::vec4> colorsArr {e.material.colors.data(),        (u32)e.material.colors.size()       };
-
-    uint32_t imageWidth = 1;
-    uint32_t imageHeight = 1;
-    if (auto i = e.material.image) {
-        imageWidth = i->r_Width;
-        imageHeight = i->r_Height;
-    }
-
-    glm::vec4 basicColor(1.0f);
-    glm::vec2 std_uv_cords[4] {
-        { 0,          imageHeight },
-        { 0,          0           },
-        { imageWidth, 0           },
-        { imageWidth, imageHeight },
-    };
-
-    if (uvArr.size == 0) {
-        uvArr = {std_uv_cords, 4};
-    }
-
-    static std::vector<Vertex> vertices;
-    static std::vector<glm::vec3> points;
-    vertices.clear();
-    points.clear();
-
-    points = TransformConfirmer::ConfirmPoints(e.mesh.points, e.transform);
-
-    for (u32 i = 0; i < points.size(); i++) {
-        f32 uvx = uvArr.data[i % uvArr.size].x;
-        uvx = (uvx == -1) ? imageWidth : uvx;
-
-        f32 uvy = uvArr.data[i % uvArr.size].y;
-        uvy = (uvy == -1) ? imageHeight : uvy;
-
-        glm::vec3 uvCord = {
-                uvx / ((f32) imageWidth),
-            1 - uvy / ((f32) imageHeight),
-            0
-        };
-        glm::vec4 col = (i < colorsArr.size) ? colorsArr.data[i] : basicColor;
-        vertices.push_back({.pos = points[i], .col = col, .uv = uvCord});
-    }
-
-    for (auto& it : vertices) {
-        it.uv.x  = (it.uv.x == 1) ? 1.0f : std::fmodf(it.uv.x, 1);
-        it.uv.x *= t.atlasBounds.width;
-        it.uv.x += t.atlasBounds.x;
-
-        it.uv.y  = (it.uv.y == 1) ? 1.0f : std::fmodf(it.uv.y, 1);
-        it.uv.y *= t.atlasBounds.height;
-        it.uv.y += t.atlasBounds.y;
-
-        it.uv.z = t.atlasSlot;
-    }
-
-    return vertices;
-}
-
-
-
-
-static GAPI::RenderItem CreateBasicsDrawResources() {
-    GAPI::RenderItem item;
-
-    item.vertexArray = GAPI::createVertexArray();
-    item.vertexBuffer = GAPI::createVertexBuffer(GAPI::DRAW_TYPE::DYNAMIC, 0, nullptr);
-    item.elementBuffer = GAPI::createElementBuffer(GAPI::DRAW_TYPE::DYNAMIC, 0, nullptr);
-
-    GAPI::VertexArrayLayout layout;
-    layout.Add<float>(3);
-    layout.Add<float>(4);
-    layout.Add<float>(3);
-    item.vertexArray->AddVertexBuffer(layout, *item.vertexBuffer);
-    item.vertexArray->AddElementBuffer(*item.elementBuffer);
-
-    return item;
-}
-
-
-
-u0 SceneRenderer::Init(GAPI::WindowPTR& window)
-{
+u0 SceneRenderer::Init(gapi::WindowPTR& window) {
+    m_Renderer = gapi::createRenderer();
     m_BaseShader.Init();
-    m_Batch.SetMaxBatchSize(10'000);
-
-    m_Item = CreateBasicsDrawResources();
 
     Range bitmap(4);
     std::memset(bitmap.data, 255, 4);
     m_StandardTex.Init(1, 1, 4, std::move(bitmap));
 
-    m_TexManager.RegisterAtlas({.magFilter = GAPI::TEXTURE_PARAM::NEAREST, .minFilter = GAPI::TEXTURE_PARAM::NEAREST});
-    m_TexManager.RegisterAtlas({.magFilter = GAPI::TEXTURE_PARAM::LINEAR,  .minFilter = GAPI::TEXTURE_PARAM::LINEAR});
+    m_TexManager.RegisterAtlas({.magFilter = gapi::TEXTURE_PARAM::NEAREST, .minFilter = gapi::TEXTURE_PARAM::NEAREST});
+    m_TexManager.RegisterAtlas({.magFilter = gapi::TEXTURE_PARAM::LINEAR,  .minFilter = gapi::TEXTURE_PARAM::LINEAR});
 
     m_BaseShader.AddSrcFile(
         "resources/shaders/base_shader.glsl",
-        GAPI::SHADER_TYPE::VERTEX | GAPI::SHADER_TYPE::FRAGMENT
+        gapi::SHADER_TYPE::VERTEX | gapi::SHADER_TYPE::FRAGMENT
     );
     m_BaseShader.Compile();
 
     m_Window = window.get();
 }
 
-void SceneRenderer::StartDraw() {
-    m_Renderer->Clear(GAPI::CLEAR_BUFFER_BIT::COLOR | GAPI::CLEAR_BUFFER_BIT::DEPTH);
+u0 SceneRenderer::StartDraw() {
+    m_Renderer->Clear(gapi::CLEAR_BUFFER_BIT::COLOR | gapi::CLEAR_BUFFER_BIT::DEPTH);
 }
 
-void SceneRenderer::EndDraw() {
-    FlushBatch();
+u0 SceneRenderer::EndDraw() {
+    _FlushBatch();
     m_Window->SwapDrawingBuffer();
     m_Window->UpdateEventPull();
 
-    auto stats = m_Renderer->r_Stats;
+    // auto stats = m_Renderer->r_Stats;
     // LOGINF("Draw calls: " + std::to_string(stats.drawCalls));
 }
 
-void SceneRenderer::DrawEntity(const Geom::Entity& e) {
-    GAPI::ShaderProgram* shaderProg = m_BaseShader.GetShaderProgram();
-    const GAPI::ImageInfo* imageInfo = &m_StandardTex;
+u0 SceneRenderer::DrawEntity(const Entity& e) {
+    const gapi::ShaderProgram* shaderProg = m_BaseShader.GetShaderProgram();
+    const gapi::ImageInfo* imageInfo = &m_StandardTex;
 
-    if (auto image = e.material.image)
-        imageInfo = image;
-
-    if (e.material.shader) {
-        if (e.material.shader->GetShaderProgram()) {
-            shaderProg = e.material.shader->GetShaderProgram();
-        } else {
-            LOGERR("Shader was found but it isn't compiled!");
+    if (e.material.image) imageInfo = e.material.image;
+    if (auto* sh = e.material.shader) {
+        if (auto pr = sh->GetShaderProgram()) {
+            shaderProg = pr;
         }
     }
 
     auto textureInstance = m_TexManager.GetTextureObject(*imageInfo);
     if (textureInstance != m_Item.texture || m_Item.shader != shaderProg) {
-        FlushBatch();
+        _FlushBatch();
     }
 
     m_Item.texture = textureInstance;
     m_Item.shader = shaderProg;
 
     auto texInfo = m_TexManager.GetTextureInformation(*imageInfo);
-    auto vertices = EntityToVerticesEvaluator::Convert(e, texInfo);
-
-    m_Batch.AddVertices(vertices.data(), vertices.size());
-    m_Batch.AddIndices(e.mesh.indices.data(), e.mesh.indices.size());
+    batchEntityToItem(e, texInfo, m_Item);
 }
 
-void SceneRenderer::SetCamera(Camera* cam) {
-    FlushBatch();
+u0 SceneRenderer::SetCamera(Camera* cam) {
+    _FlushBatch();
     m_Camera = cam;
 }
 
@@ -218,15 +73,8 @@ Camera* SceneRenderer::GetCamera() const {
     return m_Camera;
 }
 
-void moveBatchIntoItem(Batch<Vertex>& batch, GAPI::RenderItem& item) {
-    item.vertexBuffer->PutData(batch.GetVerticesData(), batch.GetVerticesCapacity());
-    item.elementBuffer->PutData(batch.GetIndicesData(), batch.GetIndicesCount());
-
-    batch.Clear();
-}
-
-void SceneRenderer::FlushBatch() {
-    if (m_Batch.GetVerticesCapacity() == 0) return;
+u0 SceneRenderer::_FlushBatch() {
+    if (m_Item.vertices.size() == 0) return;
 
     if (!m_Item.shader) return;
     if (!m_Item.texture) {
@@ -234,18 +82,18 @@ void SceneRenderer::FlushBatch() {
         assert(0);
     }
 
-    moveBatchIntoItem(m_Batch, m_Item);
     m_Item.shader->SetInt("u_Texture", 0);
-    m_Item.shader->SetMatrixFloat4("u_MVP", &m_Camera->GetVP()[0][0]);
+    m_Item.shader->SetMatrixFloat4("u_MVP", &m_Camera->CalculateVP()[0][0]);
 
     m_Renderer->Draw(m_Item);
+    clearItem(m_Item);
 }
 
-void SceneRenderer::RegisterFrameBaker(const FrameBaker &fm) {
+u0 SceneRenderer::RegisterFrameBaker(const FrameBaker &fm) {
     m_TexManager.RegisterTextureInstance(&fm.image, fm.m_Texture.get());
 }
 
-void syncImageWithWindow(GAPI::ImageInfo& im, GAPI::Window& w) {
+u0 syncImageWithWindow(gapi::ImageInfo& im, gapi::Window& w) {
     if (im.r_Width != w.GetWidth() || im.r_Height != w.GetHeight()) {
         auto texParam = im.texParams;
         im.Init(w.GetWidth(), w.GetHeight(), 4, {});
@@ -253,20 +101,21 @@ void syncImageWithWindow(GAPI::ImageInfo& im, GAPI::Window& w) {
     }
 }
 
-void SceneRenderer::StartBake(FrameBaker& fm) {
-    FlushBatch();
+u0 SceneRenderer::StartBake(FrameBaker& fm) {
+    _FlushBatch();
 
     m_FrameBakers.push({&fm, m_Window->GetViewport()});
 
     fm.syncTextureWithImage();
+
     fm.StartBake();
-    m_Renderer->Clear(GAPI::CLEAR_BUFFER_BIT::COLOR | GAPI::CLEAR_BUFFER_BIT::DEPTH);
+    m_Renderer->Clear(gapi::CLEAR_BUFFER_BIT::COLOR | gapi::CLEAR_BUFFER_BIT::DEPTH);
 
     m_Window->SetViewport({0, 0, (int)fm.image.r_Width, (int)fm.image.r_Height} , 1);
 }
 
-void SceneRenderer::EndBake() {
-    FlushBatch();
+u0 SceneRenderer::EndBake() {
+    _FlushBatch();
 
     auto pair = m_FrameBakers.top();
     pair.first->EndBake();

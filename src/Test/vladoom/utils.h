@@ -1,9 +1,28 @@
+#pragma once
+
+#include <array>
+#include <thread>
+
 #include "glm.hpp"
 #include "environment.h"
+#include "GraphicsAPI/common.h"
+#include "DrawUtils/entity.h"
 
-VLADLIB_NAMESPACE_OPEN
 
-bool vec3Equal(const glm::vec3& v1, const glm::vec3& v2) {
+namespace timeStuff {
+    extern f32 fps;
+    extern f32 spf;
+
+    inline auto& now = std::chrono::high_resolution_clock::now;
+    using Time = std::chrono::steady_clock::time_point;
+    using Duration = std::chrono::duration<f32>;
+    inline f32 getPassedTime(const Time& tp) {
+        Duration dur = now() - tp;
+        return dur.count();
+    }
+}
+
+inline bool vec3Equal(const glm::vec3& v1, const glm::vec3& v2) {
     constexpr float eps = 1e-5f;
     return  fabsf(v1.x - v2.x) < eps &&
             fabsf(v1.y - v2.y) < eps &&
@@ -12,16 +31,16 @@ bool vec3Equal(const glm::vec3& v1, const glm::vec3& v2) {
 
 class Polygon4 {
 public:
-    void Clear() {
+    inline u0 Clear() {
         m_FilledCount = 0;
     }
 
-    const glm::vec3& operator[](uint32_t i) const {
+    inline const glm::vec3& operator[](u32 i) const {
         assert(i < m_FilledCount);
         return m_Points[i];
     }
 
-    void AddPoint(const glm::vec3& point) {
+    inline u0 AddPoint(const glm::vec3& point) {
         if (m_FilledCount == 4) {
             for (uint8_t i = 0; i < 3; i++) {
                 m_Points[i] = m_Points[i + 1];
@@ -32,7 +51,7 @@ public:
         }
     }
 
-    bool operator==(const Polygon4& other) const {
+    inline bool operator==(const Polygon4& other) const {
         uint8_t collision = 0;
 
         for (uint8_t i = 0; i < 4; i++) {
@@ -51,4 +70,7 @@ private:
     uint8_t m_FilledCount = 0;
 };
 
-VLADLIB_NAMESPACE_CLOSE
+struct Primitive {
+    vladlib::Mesh mesh;
+    vladlib::Transform transform;
+};

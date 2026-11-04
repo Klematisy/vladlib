@@ -4,7 +4,7 @@
 
 VLADLIB_NAMESPACE_USING;
 
-size_t TextureParamHasher::operator()(const GAPI::TextureParameters& params) const noexcept {
+size_t TextureParamHasher::operator()(const gapi::TextureParameters& params) const noexcept {
     std::string p;
     p += std::to_string((int) params.wrapT);
     p += std::to_string((int) params.wrapS);
@@ -14,7 +14,7 @@ size_t TextureParamHasher::operator()(const GAPI::TextureParameters& params) con
     return std::stoi(p);
 }
 
-void TextureManager::RegisterAtlas(const GAPI::TextureParameters& tp) {
+u0 TextureManager::RegisterAtlas(const gapi::TextureParameters& tp) {
     if (m_Atlases.find(tp) != m_Atlases.cend()) {
         LOGWARN("Texture Manager: The texture Atlas with this parameters already registered");
         return;
@@ -23,11 +23,11 @@ void TextureManager::RegisterAtlas(const GAPI::TextureParameters& tp) {
     m_Atlases[tp] = std::make_shared<TextureAtlas>(createTexutreArray(r_Width, r_Height, 16, tp));
 }
 
-void TextureManager::RegisterTextureInstance(const GAPI::ImageInfo* info, const GAPI::ITexture* instance) {
+u0 TextureManager::RegisterTextureInstance(const gapi::ImageInfo* info, const gapi::ITexture* instance) {
     m_Textures[info] = instance;
 }
 
-TexInfoConstRef TextureManager::GetTextureInformation(const GAPI::ImageInfo& info) {
+TexInfoConstRef TextureManager::GetTextureInformation(const gapi::ImageInfo& info) {
     if (!info.r_Bitmap.data) {
         return {};
     }
@@ -39,7 +39,7 @@ TexInfoConstRef TextureManager::GetTextureInformation(const GAPI::ImageInfo& inf
     return m_Atlases[info.texParams]->GetTexInfo(&info);
 }
 
-const GAPI::ITexture* TextureManager::GetTextureObject(const GAPI::ImageInfo& info) {
+const gapi::ITexture* TextureManager::GetTextureObject(const gapi::ImageInfo& info) {
     if (!info.r_Bitmap.data) {
         if (m_Textures.find(&info) == m_Textures.cend()) {
             LOGWARN("Texture Manager: The texture object didn't found");
