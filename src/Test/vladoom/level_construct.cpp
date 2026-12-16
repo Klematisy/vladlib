@@ -1,5 +1,5 @@
 #include "level_construct.h"
-#include "utils.h"
+#include "glm/ext.hpp"
 
 static u0 addWallUvMap(std::vector<glm::vec2>& vector, int tileNum) {
     vector.emplace_back(64.0f * (f32) ((tileNum % 6) + 1), 64.0f * (f32) ((tileNum / 6) + 1));
@@ -22,23 +22,36 @@ Door::Door(i32 x, i32 z, f32 orientation, i32* collision) {
     addWallUvMap(uv, TextureTiles::getTileNum("door"));
     std::reverse(uv.begin(), uv.end());
 
-    r_DoorEntity.material.image = &LoadedImages::Get().getTileNum("walls");
+    r_DoorEntity.material.image = &LoadedImages::Get().getLoadedImage("walls");
 }
 
 u0 Door::Open() {
     m_DoorState = OPENING;
 }
 
-bool Door::CanBeClosed(const glm::vec3& playerPos) {
+bool Door::_CanBeClosed(const LevelCreatures& creatures) {
     auto doorPos = r_DoorEntity.transform.position - m_DeltaPosition;
+    i32 x1 = doorPos.x, z1 = doorPos.z;
 
-    int x = playerPos.x, z = playerPos.z;
-    int x1 = doorPos.x, z1 = doorPos.z;
+    bool result = true;
 
-    return (x != x1 || z != z1) && (timeStuff::getPassedTime(m_StayingTimer) >= 5.f);
+    auto& pPos = creatures.player.transform.position;
+    i32 x = pPos.x, z = pPos.z;
+    result = (x != x1 || z != z1) && (timeStuff::getPassedTime(m_StayingTimer) >= 5.f);
+    if (!result) 
+        return false;
+    
+    for (auto& c : creatures.soliders) {
+        x = c.transform.position.x, z = c.transform.position.z;
+        result = (x != x1 || z != z1) && (timeStuff::getPassedTime(m_StayingTimer) >= 5.f);
+        if (!result) 
+            return false;
+    }
+
+    return true;
 }
 
-u0 Door::Update(const glm::vec3& playerPos) {
+u0 Door::Update(const LevelCreatures& creatures) {
     const float spd = 1.5f * timeStuff::spf;
 
     float rotation = r_DoorEntity.transform.rotation.y;
@@ -60,7 +73,7 @@ u0 Door::Update(const glm::vec3& playerPos) {
         m_DeltaPosition.x += dx;
         m_DeltaPosition.z += dz;
     } else if (m_DoorState == CLOSING) {
-        *m_Collision = 1;
+        *m_Collision = DOOR_COL;
 
         if (glm::length(m_DeltaPosition) <= 0.01f) {
             m_DoorState = STAYING;
@@ -72,14 +85,14 @@ u0 Door::Update(const glm::vec3& playerPos) {
 
         m_DeltaPosition.x -= dx;
         m_DeltaPosition.z -= dz;
-    } else if (CanBeClosed(playerPos)) {
+    } else if (_CanBeClosed(creatures)) {
         m_DoorState = CLOSING;
     }
 }
 
 
 
-vladlib::Mesh BakeTransformIntoMesh(const vladlib::Mesh& m, const vladlib::Transform& t) {
+vladlib::Mesh bakeTransformIntoMesh(const vladlib::Mesh& m, const vladlib::Transform& t) {
     glm::mat4 tm(1.0f);
     glm::vec3 deltaPivot = t.deltaPivot;
 
@@ -99,67 +112,6 @@ vladlib::Mesh BakeTransformIntoMesh(const vladlib::Mesh& m, const vladlib::Trans
     }
 
     return {points, m.indices};
-}
-
-vladlib::Mesh merge(const vladlib::Mesh& m1, const vladlib::Mesh& m2) {
-    vladlib::Mesh result;
-    const auto& p1 = m1.points;
-    const auto& p2 = m2.points;
-    u32 polygon_inds[] = {0, 1, 2, 2, 3, 0};
-    u32 maxIndex = 0;
-
-    Polygon4 polygon1, polygon2;
-    std::vector<Polygon4> polygons_to_remove;
-
-    for (u32 i = 0; i < p1.size(); i+=4) {
-        for (u32 j = 0; j < p2.size(); j+=4) {
-            polygon1.Clear();
-            polygon2.Clear();
-
-            for (u32 k = 0; k < 4; k++) {
-                polygon1.AddPoint(p1[i + k]);
-                polygon2.AddPoint(p2[j + k]);
-            }
-
-            if (polygon1 == polygon2) {
-                polygons_to_remove.push_back(polygon1);
-                polygons_to_remove.push_back(polygon2);
-            }
-        }
-    }
-
-
-    auto addMesh = [&](const std::vector<glm::vec3>& points) {
-        Polygon4 tempPolygon;
-        for (u32 i = 0; i < points.size(); i+=4) {
-            tempPolygon.Clear();
-            for (u32 k = 0; k < 4; k++) {
-                tempPolygon.AddPoint(points[i + k]);
-            }
-
-            bool polygonDeleted = false;
-            for (auto& polygon : polygons_to_remove) {
-                if (polygon == tempPolygon) {
-                    polygonDeleted = true;
-                    break;
-                }
-            }
-
-            if (!polygonDeleted) {
-                for (u32 k = 0; k < 4; k++)
-                    result.points.push_back(points[i + k]);
-
-                for (u32 polygon_ind : polygon_inds)
-                    result.indices.push_back(maxIndex + polygon_ind);
-                maxIndex += 4;
-            }
-        }
-    };
-
-    addMesh(p1);
-    addMesh(p2);
-
-    return std::move(result);
 }
 
 u0 initMeshes() {
@@ -216,7 +168,68 @@ u0 initMeshes() {
     );
 }
 
-u0 initLevel(Level* level, const nlohmann::json& location) {
+vladlib::Mesh merge(const vladlib::Mesh& m1, const vladlib::Mesh& m2) {
+    vladlib::Mesh result;
+    const auto& p1 = m1.points;
+    const auto& p2 = m2.points;
+    u32 polygon_inds[] = {0, 1, 2, 2, 3, 0};
+    u32 maxIndex = 0;
+
+    Polygon4 polygon1, polygon2;
+    std::vector<Polygon4> polygons_to_remove;
+
+    for (u32 i = 0; i < p1.size(); i+=4) {
+        for (u32 j = 0; j < p2.size(); j+=4) {
+            polygon1.Clear();
+            polygon2.Clear();
+
+            for (u32 k = 0; k < 4; k++) {
+                polygon1.AddPoint(p1[i + k]);
+                polygon2.AddPoint(p2[j + k]);
+            }
+
+            if (polygon1 == polygon2) {
+                polygons_to_remove.push_back(polygon1);
+                polygons_to_remove.push_back(polygon2);
+            }
+        }
+    }
+
+    auto addMesh = [&](const std::vector<glm::vec3>& points) {
+        Polygon4 tempPolygon;
+        for (u32 i = 0; i < points.size(); i+=4) {
+            tempPolygon.Clear();
+            for (u32 k = 0; k < 4; k++) {
+                tempPolygon.AddPoint(points[i + k]);
+            }
+
+            bool polygonDeleted = false;
+            for (auto& polygon : polygons_to_remove) {
+                if (polygon == tempPolygon) {
+                    polygonDeleted = true;
+                    break;
+                }
+            }
+
+            if (!polygonDeleted) {
+                for (u32 k = 0; k < 4; k++)
+                    result.points.push_back(points[i + k]);
+
+                for (u32 polygon_ind : polygon_inds)
+                    result.indices.push_back(maxIndex + polygon_ind);
+                maxIndex += 4;
+            }
+        }
+    };
+
+    addMesh(p1);
+    addMesh(p2);
+
+    return std::move(result);
+}
+
+//TODO: нужна новая идея сюда
+u0 initLevelLandscape(Level* level, const nlohmann::json& location) {
     using namespace vladlib;
 
     level->mapW = location["info"]["width"];
@@ -224,29 +237,31 @@ u0 initLevel(Level* level, const nlohmann::json& location) {
     level->collisionsField.Resize(level->mapW * level->mapH);
 
     auto& uvCords = level->location.material.uvCoordinates;
-    level->location.transform.deltaPivot.x = 1.0f;
+    // level->location.transform.deltaPivot.x = 1.0f;
     level->location.transform.deltaPivot.y = 0.5f;
+    // level->location.transform.deltaPivot.z = 0.5f;
     vladlib::Mesh& mainMesh = level->location.mesh;
     const auto& blocks = location["blocks"];
-    std::string tileName;
 
     for (const auto& block : blocks) {
         Mesh newMesh;
         Transform transform;
-        int x = block["x"];
-        int z = block["y"];
+        i32 x = block["x"];
+        i32 z = block["y"];
         transform.position = {x, 0, z};
 
-        level->collisionsField[z * level->mapW - x] = 1;
 
         if (block["type"] == "Wall") {
+            level->collisionsField[z * level->mapW - x] = WALL_COL;
             newMesh = MeshFactory::Get().CreateMesh("quad_tube");
-            newMesh = BakeTransformIntoMesh(newMesh, transform);
+            transform.deltaPivot = {1.f, 0, 0};
+            newMesh = bakeTransformIntoMesh(newMesh, transform);
         } else if (block["type"] == "Door") {
+            level->collisionsField[z * level->mapW - x] = DOOR_COL;
             newMesh = MeshFactory::Get().CreateMesh("door_frame");
-            float rotation = (block["orientation"] == "AxisX") ? 90.0f : 0.0f;
+            f32 rotation = (block["orientation"] == "AxisX") ? 90.0f : 0.0f;
 
-            transform.position.x += 0.5f;
+            transform.position.x -= 0.5f;
             transform.position.z += 0.5f;
 
             transform.deltaPivot = {0.5f, 0.0f, 0.5f};
@@ -254,24 +269,27 @@ u0 initLevel(Level* level, const nlohmann::json& location) {
 
             level->doors.emplace_back(x, z, rotation, level->collisionsField.data() + (z * level->mapW - x));
 
-            newMesh = BakeTransformIntoMesh(newMesh, transform);
+            newMesh = bakeTransformIntoMesh(newMesh, transform);
         }
 
         mainMesh = merge(mainMesh, newMesh);
     }
 
-    for (const auto& block : blocks) {
-        Mesh newMesh = MeshFactory::Get().CreateMesh("quad_tube");
-        int x = block["x"];
-        int y = block["y"];
+    std::string tileName;
 
-        for (auto& point : newMesh.points) {
-            point.x += (float) x;
-            point.z += (float) y;
-        }
+    for (const auto& block : blocks) {
+        Mesh newMesh;
+        i32 x = block["x"];
+        i32 y = block["y"];
 
         u32 polygonsCount = 0;
         if (block["type"] != "Door") {
+            newMesh = MeshFactory::Get().CreateMesh("quad_tube");
+            for (auto& point : newMesh.points) {
+                point.x += (f32)x - 1.f;
+                point.z += (f32)y;
+            }
+
             tileName = block["tileName"];
             for (u32 i = 0; i < mainMesh.points.size(); i += 4) {
                 for (u32 j = 0; j < newMesh.points.size(); j += 4) {
@@ -288,15 +306,20 @@ u0 initLevel(Level* level, const nlohmann::json& location) {
                 }
             }
         } else {
-            tileName = "doorFrame";
+            newMesh = MeshFactory::Get().CreateMesh("door_frame");
+            for (auto& point : newMesh.points) {
+                point.x += (f32)x - 1.f;
+                point.z += (f32)y - 0.5f;
+            }
             polygonsCount = 2;
+            tileName = "doorFrame";
         }
 
-        int textureNum = TextureTiles::getTileNum(tileName.c_str());
-        for (u32 i = 0; i < polygonsCount; i++) {
+        i32 textureNum = TextureTiles::getTileNum(tileName.c_str());
+        for (u32 i = 0; i < polygonsCount; i++)
             addWallUvMap(uvCords, textureNum);
-        }
     }
+
 
     for (const auto& door_plane : blocks) {
         if (door_plane["type"] != "Door") continue;
@@ -304,14 +327,14 @@ u0 initLevel(Level* level, const nlohmann::json& location) {
         Mesh newMesh = MeshFactory::Get().CreateMesh("door_frame");
         Transform transform;
 
-        float x = door_plane["x"];
-        float z = door_plane["y"];
-        float rotation = (door_plane["orientation"] == "AxisX") ? 90.0f : 0.0f;
-        transform.position = {x + 0.5f, 0, z + 0.5f};
+        f32 x = door_plane["x"];
+        f32 z = door_plane["y"];
+        f32 rotation = (door_plane["orientation"] == "AxisX") ? 90.0f : 0.0f;
+        transform.position = {x - 0.5f, 0, z + 0.5f};
         transform.deltaPivot = {0.5f, 0, 0.5f};
         transform.rotation.y = rotation;
 
-        newMesh = BakeTransformIntoMesh(newMesh, transform);
+        newMesh = bakeTransformIntoMesh(newMesh, transform);
 
         mainMesh = merge(mainMesh, newMesh);
     }
@@ -327,8 +350,8 @@ u0 initLevel(Level* level, const nlohmann::json& location) {
     celling = floor;
     celling.transform.position.y = 1.f;
 
-    floor.mesh = BakeTransformIntoMesh(floor.mesh, floor.transform);
-    celling.mesh = BakeTransformIntoMesh(celling.mesh, celling.transform);
+    floor.mesh = bakeTransformIntoMesh(floor.mesh, floor.transform);
+    celling.mesh = bakeTransformIntoMesh(celling.mesh, celling.transform);
 
     mainMesh = merge(mainMesh, floor.mesh);
     mainMesh = merge(mainMesh, celling.mesh);
@@ -336,7 +359,7 @@ u0 initLevel(Level* level, const nlohmann::json& location) {
     addWallUvMap(level->location.material.uvCoordinates, TextureTiles::getTileNum("floor"));
     addWallUvMap(level->location.material.uvCoordinates, TextureTiles::getTileNum("celling"));
 
-    level->location.material.image = &LoadedImages::Get().getTileNum("walls");
+    level->location.material.image = &LoadedImages::Get().getLoadedImage("walls");
 }
 
 u0 LoadTextures() {

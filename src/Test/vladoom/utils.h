@@ -10,7 +10,7 @@
 
 
 namespace timeStuff {
-    extern f32 fps;
+    constexpr f32 FPS = 0.f;
     extern f32 spf;
 
     inline auto& now = std::chrono::high_resolution_clock::now;

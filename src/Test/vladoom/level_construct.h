@@ -1,17 +1,12 @@
 #pragma once
 
-#include <cstdint>
-#include <string>
-
 #include "GraphicsAPI/common.h"
 #include "Logger/logger.h"
 
 #include "GraphicsAPI/graphics_api.h"
 #include "DrawUtils/entity.h"
+#include "game.h"
 #include "nlohmann/json.hpp"
-#include "utils.h"
-
-#include "glm/ext.hpp"
 
 struct TextureTiles {
     struct Tile {
@@ -55,8 +50,8 @@ PUBLIC
         return instance;
     }
 
-    inline const gapi::ImageInfo& getTileNum(const char* key) {
-        for (u32 i = 0; i < 3; i++) {
+    inline const gapi::ImageInfo& getLoadedImage(const char* key) {
+        for (u32 i = 0; i < IMAGES_SIZE; i++) {
             if (strcmp(m_Images[i].name, key) == 0) {
                 return m_Images[i].value;
             }
@@ -67,47 +62,18 @@ PUBLIC
     }
 
 PRIVATE
-    std::array<Image, 3> m_Images = std::array<Image, 3>({
-        { .name = "walls", .path = "resources/images/atlas.png" },
-        { .name = "guns" , .path = "resources/images/guns.png"  },
-        { .name = "hud"  , .path = "resources/images/hud.png"   }
+    static constexpr u32 IMAGES_SIZE = 4;
+    std::array<Image, IMAGES_SIZE> m_Images = std::array<Image, IMAGES_SIZE>({
+        { .name = "walls",     .path = "resources/images/vladoom/atlas.png"             },
+        { .name = "guns" ,     .path = "resources/images/vladoom/guns.png"              },
+        { .name = "hud"  ,     .path = "resources/images/vladoom/hud.png"               },
+        { .name = "soldier",   .path = "resources/images/vladoom/enemy/Enemy-015.png"   }
     });
 };
 
-
-struct Door {
-PUBLIC
-    enum STATE {OPENING, CLOSING, STAYING};
-
-    Door() = default;
-
-    Door(int x, int z, float orientation, i32* collision);
-    bool CanBeClosed(const glm::vec3& playerPos);
-    u0 Update(const glm::vec3& playerPos);
-    u0 Open();
-
-READONLY
-    vladlib::Entity r_DoorEntity;
-PRIVATE
-    glm::vec3 m_DeltaPosition {0.f};
-    STATE m_DoorState = STAYING;
-    timeStuff::Time m_StayingTimer;
-    i32* m_Collision = nullptr;
-};
-
-
-struct Level {
-    HeapArray<i32> collisionsField {};
-    int mapW = 0;
-    int mapH = 0;
-    std::vector<Door> doors;
-
-    vladlib::Entity location;
-};
-
-vladlib::Mesh BakeTransformIntoMesh(const vladlib::Mesh& m, const vladlib::Transform& t);
+vladlib::Mesh bakeTransformIntoMesh(const vladlib::Mesh& m, const vladlib::Transform& t);
 vladlib::Mesh merge(const vladlib::Mesh& m1, const vladlib::Mesh& m2);
 
 u0 initMeshes();
-u0 initLevel(Level* level, const nlohmann::json& location);
+u0 initLevelLandscape(Level* level, const nlohmann::json& location);
 u0 LoadTextures();

@@ -149,3 +149,13 @@ READONLY
 PRIVATE
     Range m_Range;
 };
+
+template <class T, class U>
+struct isSame {
+    static constexpr bool value = false;
+};
+
+template <class T>
+struct isSame<T, T> {
+    static constexpr bool value = true;
+};

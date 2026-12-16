@@ -1,13 +1,18 @@
 #pragma once
 
+#include <optional>
+
 #include "DrawUtils/draw.h"
 #include "DrawUtils/entity.h"
 #include "GraphicsAPI/common.h"
 #include "GraphicsAPI/window.h"
-#include "level_construct.h"
+#include "enemy.h"
 #include "coroutines.h"
 #include "utils.h"
-#include <optional>
+
+constexpr u32 WALL_COL = 1;
+constexpr u32 DOOR_COL = 2;
+constexpr u32 DECOS_COL = 3;
 
 constexpr Rectanglei NUMS {301, 75, 8, 16};
 constexpr Rectanglei GUNS_TABLE {226, 109, 48, 24};
@@ -15,18 +20,12 @@ constexpr Rectanglei GUNS {0, 0, 64, 64};
 
 namespace scripts {
     inline u0 wait(coroutine_pointer& coroutine, f32 seconds) {
-        float fps = (timeStuff::spf > 0.f) ? (1.f / timeStuff::spf) : 60;
-        for (int i = 0; i < fps * seconds; i++) {
+        f32 fps = (timeStuff::spf > 0.f) ? (1.f / timeStuff::spf) : 60;
+        for (i32 i = 0; i < fps * seconds; i++) {
             Coroutine::Yield(coroutine);
         }
     }
 }
-
-struct Creature {
-    glm::vec3 position {0};
-    glm::vec3 rotation {0};
-    i32 hitPoints = 100;
-};
 
 enum class GUNS_TYPE : u8 {KNIFE = 0, PISTOL = 1, RIFLE = 2, MINIGUN = 3};
 
@@ -42,7 +41,7 @@ struct Gun {
     u32 damage = 0;
 
     timeStuff::Time waitTime;
-    u32 currentAnimFrame = 0;
+    u32 currentFrame = 0;
 };
 
 struct PlayerFace {
@@ -50,12 +49,13 @@ struct PlayerFace {
     u32 phase = 0;
 
     timeStuff::Time updateTimer;
-    float updateFrequency = 0.5f;
-    u0 Update(i32 hitPoints);
+    f32 updateFrequency = 0.5f;
 
     static constexpr u32 W = 24;
     static constexpr u32 H = 31;
 };
+
+u0 updatePlayerFace(PlayerFace* face, i32 hitPoints);
 
 struct Hud {
     vladlib::Entity hudBackground;
@@ -72,7 +72,7 @@ struct PlayerInterface {
     struct BakedScreen {
         vladlib::FrameBaker baker;
         vladlib::Entity screenEntity;
-        u0 Init() {
+        inline u0 Init() {
             baker.Init();
             screenEntity.material.image = &baker.image;
         }
@@ -84,9 +84,10 @@ struct PlayerInterface {
     vladlib::Entity blueBackground;
 };
 
-struct Player : Creature {
+struct Player : public Creature {
     std::optional<Gun> inventory[4];
-    GUNS_TYPE pickedGun = GUNS_TYPE::KNIFE;
+    bool isReadyToShoot = true;
+    GUNS_TYPE pickedGunType = GUNS_TYPE::KNIFE;
     u32 bullets = 99;
     u8 lives = 4;
     u32 score = 0;
@@ -94,9 +95,6 @@ struct Player : Creature {
 
 u0 gunShootEvent(Player& player, vladlib::Entity& gunEntity, bool isShooting);
 
-struct Soldier : Creature {
-    enum class STATE {ON_DUTY, SEEK, ATTACK};
-};
 
 struct SceneStuff {
     vladlib::SceneRenderer renderer;
@@ -105,13 +103,46 @@ struct SceneStuff {
     gapi::WindowPTR window;
 };
 
+struct LevelCreatures {
+    Player player;
+    std::vector<Soldier> soliders;
+};
+
+struct Door {
+PUBLIC
+    enum STATE {OPENING, CLOSING, STAYING};
+
+    Door() = default;
+
+    Door(i32 x, i32 z, f32 orientation, i32* collision);
+    u0 Update(const LevelCreatures& creatures);
+    u0 Open();
+
+READONLY
+    vladlib::Entity r_DoorEntity;
+PRIVATE
+    bool _CanBeClosed(const LevelCreatures& creatures);
+    glm::vec3 m_DeltaPosition {0.f};
+    STATE m_DoorState = STAYING;
+    timeStuff::Time m_StayingTimer;
+    i32* m_Collision = nullptr;
+};
+
+struct Level {
+    LevelCreatures creatures;
+
+    HeapArray<i32> collisionsField {};
+    i32 mapW = 0;
+    i32 mapH = 0;
+
+    std::vector<Door> doors;
+    vladlib::Entity location;
+};
 
 struct Game {
     bool isRunning = true;
 
     Level level;
-    Player player;
-    std::vector<Creature> creatures;
     PlayerInterface interface;
     SceneStuff stuff;
 };

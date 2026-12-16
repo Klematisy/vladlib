@@ -1,4 +1,4 @@
-#if 1
+#if 0
 #include "vladoom/vladoom.h"
 
 int main() {
@@ -34,6 +34,10 @@ float getPassedTime(const Time& tp) {
 void CompareFrameBakerWithWindow(vladlib::FrameBaker& fm, const gapi::Window& w) {
     fm.image.Init(w.GetWidth(), w.GetHeight(), fm.image.r_BPP, Range());
 }
+
+#define ENUM_CLASS_GEN(ENUM_NAME, TYPE, ...) \
+    enum class ENUM_NAME : TYPE {__VA_ARGS__};
+
 
 int main() {
     gapi::initGraphicsContext(4, 1);

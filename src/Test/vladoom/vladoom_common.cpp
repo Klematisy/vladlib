@@ -1,96 +1,100 @@
 #include <random>
 
-#include "vladoom_common.h"
+#include "game.h"
+#include "Test/vladoom/utils.h"
+
+static u0 updateGunUvs(vladlib::Entity& gunEntity, GUNS_TYPE pickedGun, u32 animNum) {
+    Rectanglei gun = GUNS;
+
+    gun.x = GUNS.x + animNum * GUNS.width;
+    gun.y = GUNS.y + (i32)pickedGun * GUNS.height;
+
+    gunEntity.material.uvCoordinates = {
+        {gun.x,             gun.y             },
+        {gun.x + gun.width, gun.y             },
+        {gun.x + gun.width, gun.y + gun.height},
+        {gun.x,             gun.y + gun.height},
+    };
+}
+
+static f32 getCurrentWaitTime(GUNS_TYPE gunType, u32 frame) {
+    switch (gunType) {
+        case GUNS_TYPE::KNIFE: return 0.08;
+        case GUNS_TYPE::PISTOL: return (frame >= 2) ? (0.12f / 1.2f) : 0.12f;
+        case GUNS_TYPE::RIFLE: return (frame == 2 || frame == 3) ? (0.2f / 2) : 0.2f;
+        default: return 0.06f;
+    }
+
+    return 0;
+}
+
+static bool advanceGunAnimation(GUNS_TYPE gunType, u32& frame, bool isShooting) {
+    using namespace timeStuff;
+    if (gunType == GUNS_TYPE::MINIGUN) {
+        if (isShooting && frame == 0) {
+            frame = 1;
+            return false;
+        }
+
+        if (isShooting && frame == 3) {
+            frame = 2;
+            return true;
+        }
+
+        if (frame > 0) {
+            frame += 1;
+            if (frame == 2 || frame == 3) return true;
+        }
+    } else {
+        if (isShooting && frame == 0) {
+            frame = 1;
+            return false;
+        }
+
+        if (frame > 0) {
+            frame += 1;
+
+            if (gunType != GUNS_TYPE::KNIFE && frame == 2) return true;
+        }
+    }
+    return false;
+}
 
 u0 gunShootEvent(Player& player, vladlib::Entity& gunEntity, bool isShooting) {
     Rectanglei gun = GUNS;
 
-    auto updateUvs = [&](u32 animNum) {
-        gun.x = GUNS.x + animNum * GUNS.width;
-        gun.y = GUNS.y + (i32)player.pickedGun * GUNS.height;
+    auto& pickedGun = *player.inventory[(i32)player.pickedGunType];
 
-        gunEntity.material.uvCoordinates = {
-            {gun.x,             gun.y             },
-            {gun.x + gun.width, gun.y             },
-            {gun.x + gun.width, gun.y + gun.height},
-            {gun.x,             gun.y + gun.height},
-        };
-    };
+    bool isTimePassed = getCurrentWaitTime(player.pickedGunType, pickedGun.currentFrame) <= timeStuff::getPassedTime(pickedGun.waitTime);
 
-    auto& pickedGun = *player.inventory[(i32)player.pickedGun];
-
-    f32 waitTime = 0.06f;
-    switch (player.pickedGun) {
-        case GUNS_TYPE::KNIFE:
-            waitTime = 0.06f;
-            break;
-        case GUNS_TYPE::PISTOL:
-            waitTime = 0.12f;
-            if (pickedGun.currentAnimFrame >= 2)
-                waitTime /= 1.5f;
-            break;
-        case GUNS_TYPE::RIFLE:
-            waitTime = 0.2f;
-            if (pickedGun.currentAnimFrame == 2 || pickedGun.currentAnimFrame == 3)
-                waitTime /= 2;
-            break;
-        case GUNS_TYPE::MINIGUN:
-            waitTime = 0.1f;
-            break;
+    if (!player.isReadyToShoot && isTimePassed) {
+        player.isReadyToShoot = true;
     }
 
-    using namespace timeStuff;
-    if (player.pickedGun == GUNS_TYPE::MINIGUN) {
-        if (isShooting && player.bullets > 0) {
-            if (pickedGun.currentAnimFrame == 0 && (getPassedTime(pickedGun.waitTime) >= waitTime)) {
-                pickedGun.currentAnimFrame = 1;
-                pickedGun.waitTime = now();
-            }
-
-            if (pickedGun.currentAnimFrame == 3 && (getPassedTime(pickedGun.waitTime) >= waitTime)) {
-                pickedGun.currentAnimFrame = 2;
-                pickedGun.waitTime = now();
-            }
-        }
-
-        if ((getPassedTime(pickedGun.waitTime) >= waitTime) && pickedGun.currentAnimFrame > 0) {
-            pickedGun.currentAnimFrame += 1;
-            pickedGun.waitTime = now();
-            if (pickedGun.currentAnimFrame == 2 || pickedGun.currentAnimFrame == 3)
-                player.bullets -= 1;
-        }
-    } else {
-        if (isShooting && pickedGun.currentAnimFrame == 0 && (getPassedTime(pickedGun.waitTime) >= waitTime) && player.bullets > 0) {
-            pickedGun.currentAnimFrame = 1;
-            pickedGun.waitTime = now();
-        }
-
-        if ((getPassedTime(pickedGun.waitTime) >= waitTime) && pickedGun.currentAnimFrame > 0) {
-            pickedGun.currentAnimFrame += 1;
-            pickedGun.waitTime = now();
-
-            if (player.pickedGun != GUNS_TYPE::KNIFE && pickedGun.currentAnimFrame == 2)
-                player.bullets -= 1;
+    isShooting = isShooting && (player.pickedGunType == GUNS_TYPE::KNIFE || player.bullets > 0);
+    if (player.isReadyToShoot) {
+        pickedGun.waitTime = timeStuff::now();
+        player.isReadyToShoot = false;
+        if (advanceGunAnimation(player.pickedGunType, pickedGun.currentFrame, isShooting)) {
+            player.bullets--;
         }
     }
 
-
-
-    pickedGun.currentAnimFrame %= 5;
-    updateUvs(pickedGun.currentAnimFrame);
+    pickedGun.currentFrame %= 5;
+    updateGunUvs(gunEntity, player.pickedGunType, pickedGun.currentFrame);
 }
 
-u0 PlayerFace::Update(i32 hitPoints) {
-    if (timeStuff::getPassedTime(updateTimer) < updateFrequency) {
+u0 updatePlayerFace(PlayerFace* face, i32 hitPoints) {
+    if (timeStuff::getPassedTime(face->updateTimer) < face->updateFrequency) {
         return;
     }
-    updateTimer = timeStuff::now();
+    face->updateTimer = timeStuff::now();
 
     static std::random_device dev;
     static std::mt19937 rng(dev());
     static std::uniform_int_distribution<std::mt19937::result_type> dist6(1, 3);
 
-    phase = dist6(rng);
+    face->phase = dist6(rng);
 
     const float delta = 100.f / 7;
     glm::uvec2 current_face {(u32)((100 - hitPoints) / delta) % 4, 0};
@@ -101,15 +105,15 @@ u0 PlayerFace::Update(i32 hitPoints) {
     if (hitPoints <= 0.f) {
         current_face.x = 3;
         current_face.y = 1;
-        phase = 2;
+        face->phase = 2;
     }
 
-    float x0 = phase + current_face.x * 3 * (1 + PlayerFace::W) + PlayerFace::W * (phase - 1);
-    float x1 = phase + current_face.x * 3 * (1 + PlayerFace::W) + PlayerFace::W * phase;
+    float x0 = face->phase + current_face.x * 3 * (1 + PlayerFace::W) + PlayerFace::W * (face->phase - 1);
+    float x1 = face->phase + current_face.x * 3 * (1 + PlayerFace::W) + PlayerFace::W * face->phase;
     float y0 = 43 + current_face.y * (PlayerFace::H + 2);
     float y1 = 73 + current_face.y * (PlayerFace::H + 2);
 
-    playerFace.material.uvCoordinates = {
+    face->playerFace.material.uvCoordinates = {
         {x0, y0},
         {x1, y0},
         {x1, y1},
