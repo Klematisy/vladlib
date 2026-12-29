@@ -1,11 +1,11 @@
 #include <fstream>
 #include <thread>
 
-#include "DrawUtils/entity.h"
+#include "vladlib/DrawUtils/entity.h"
 #include "enemy.h"
 #include "nlohmann/json.hpp"
 #include "level_construct.h"
-#include "GraphicsAPI/common.h"
+#include "vladlib/GraphicsAPI/common.h"
 #include "game.h"
 #include "hud.h"
 
@@ -390,7 +390,7 @@ u0 vladoom() {
             fps_encounter_start = now();
             timeStuff::spf = 1.f / (float)fps_count;
             fps_count = 0;
-            LOGINF("Frame time: " + TO_STR(frame_update_renderer_time.count()));
+            // LOGINF("Frame time: " + TO_STR(frame_update_renderer_time.count()));
             allValues.push_back(frame_update_renderer_time.count());
             frame_update_renderer_time = {};
         }
@@ -414,5 +414,5 @@ u0 vladoom() {
     for (float i : allValues) {
         mid += i;
     }
-    LOGINF("Middle for all frames: " + TO_STR(mid / allValues.size()));
+    // LOGINF("Middle for all frames: " + TO_STR(mid / allValues.size()));
 }

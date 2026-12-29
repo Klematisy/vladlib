@@ -1,10 +1,9 @@
 #pragma once
 
-#include "GraphicsAPI/common.h"
-#include "Logger/logger.h"
+#include "vladlib/GraphicsAPI/common.h"
 
-#include "GraphicsAPI/graphics_api.h"
-#include "DrawUtils/entity.h"
+#include "vladlib/GraphicsAPI/graphics_api.h"
+#include "vladlib/DrawUtils/entity.h"
 #include "game.h"
 #include "nlohmann/json.hpp"
 

@@ -2,9 +2,9 @@
 #include "level_construct.h"
 #include "utils.h"
 #include "game.h"
-#include "ext/matrix_transform.hpp"
-#include "geometric.hpp"
-#include "trigonometric.hpp"
+#include "vladlib/DrawUtils/glm/ext/matrix_transform.hpp"
+#include "vladlib/DrawUtils/glm/geometric.hpp"
+#include "vladlib/DrawUtils/glm/trigonometric.hpp"
 
 u0 createSolider(Soldier* solider, const glm::vec3& position) {
     solider->viewEntity.mesh = vladlib::MeshFactory::Get().CreateMesh("quad");
@@ -212,9 +212,9 @@ u0 updateSoldierAnim(Soldier* soldier, vladlib::Transform& playerTransform) {
     y *= 64;
     e.material.uvCoordinates = {
         {x,      y     },
-        {x + 64, y     },
-        {x + 64, y + 64},
         {x,      y + 64},
+        {x + 64, y + 64},
+        {x + 64, y     },
     };
 }
 

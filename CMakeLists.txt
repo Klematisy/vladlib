@@ -14,41 +14,25 @@ set(Apple   "${CMAKE_SYSTEM_NAME}" STREQUAL "Darwin")
 set(Linux   "${CMAKE_SYSTEM_NAME}" STREQUAL "Linux")
 set(Windows "${CMAKE_SYSTEM_NAME}" STREQUAL "Windows")
 
-set(GraphicsAPI_DIR   "${CMAKE_SOURCE_DIR}/src/GraphicsAPI")
-set(FontGeneratorDIR  "${CMAKE_SOURCE_DIR}/src/FontGenerator")
-set(LoggerDIR         "${CMAKE_SOURCE_DIR}/src/Logger")
-set(DrawDIR           "${CMAKE_SOURCE_DIR}/src/DrawUtils")
+set(GraphicsAPI_DIR   "${CMAKE_SOURCE_DIR}/src/vladlib/GraphicsAPI")
+set(FontGeneratorDIR  "${CMAKE_SOURCE_DIR}/src/vladlib/FontGenerator")
+set(DrawDIR           "${CMAKE_SOURCE_DIR}/src/vladlib/DrawUtils")
 
-set(GLEW_LIB           "${CMAKE_SOURCE_DIR}/extdeps/glew" CACHE STRING "GLEW path")
-set(GLFW_LIB           "${CMAKE_SOURCE_DIR}/extdeps/glfw")
-set(GLM_LIB            "${CMAKE_SOURCE_DIR}/extdeps/glm")
-set(STB_LIB            "${CMAKE_SOURCE_DIR}/extdeps/stb")
 set(MSDFGEN_ATLAS_LIB  "${CMAKE_SOURCE_DIR}/extdeps/msdf-atlas-gen")
 
 set(RENDERER_BACKEND "OPENGL")
-set(WINDOW_LIBRARY_NAME "GLFW")
-set(WINDOW_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/extdeps/glfw/include")
-set(WINDOW_LIBRARY "${CMAKE_SOURCE_DIR}/extdeps/glfw/lib-arm64/libglfw3.a")
-
-include_directories(vladlib
-    "src/"
-    "extdeps/"
-    "${GLM_LIB}"
-    "${STB_LIB}"
-    "${MSDFGEN_ATLAS_LIB}"
-    "${MSDFGEN_ATLAS_LIB}/msdfgen"
-)
 
 add_library(vladlib ${LINKING_TYPE})
 
+include_directories("${CMAKE_SOURCE_DIR}/src")
+
+set(GAPI_LIBRARY_TYPE OBJECT)
 add_subdirectory(${GraphicsAPI_DIR})
 add_subdirectory(${FontGeneratorDIR})
-add_subdirectory(${LoggerDIR})
 add_subdirectory(${DrawDIR})
 
 add_dependencies(vladlib GraphicsAPI)
 add_dependencies(vladlib FontGenerator)
-add_dependencies(vladlib Logger)
 add_dependencies(vladlib DrawUtils)
 
 message(STATUS ${CMAKE_BUILD_TYPE})
@@ -58,7 +42,7 @@ if (CMAKE_BUILD_TYPE STREQUAL "Release")
         $<$<CXX_COMPILER_ID:MSVC>:/W0>
     )
 
-#    TODO: обмыслить момент с vla
+   # TODO: обмыслить момент с vla
    # target_compile_options(my_target PRIVATE
    #     -Wvla-extension
    #     -Werror=vla-extension
@@ -70,19 +54,12 @@ elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
     target_compile_definitions(vladlib PUBLIC "__VLADLIB_DEBUG__")
 endif()
 
-if ("${FREETYPE_LIBRARY}" STREQUAL "")
-    find_package(freetype REQUIRED)
-endif ()
-
+linkGraphicsAPI(vladlib)
+# linkFontGenerator(vladlib)
 set(LINK_LIBRARIES
-    ${MSDF_ATLAS_GEN_LIBRARY}
-    ${MSDFGEN_LIBRARIES}
-    ${FREETYPE_LIBRARY}
-
+    DrawUtils
     GraphicsAPI
     FontGenerator
-    Logger
-    DrawUtils
 )
 
 
@@ -115,11 +92,11 @@ endif()
 
 if (${BUILD_TEST})
     project(VLADLIB_TEST)
-    
+
     add_subdirectory("${CMAKE_SOURCE_DIR}/src/Test/vladoom/")
-    
+
     add_executable(VLADLIB_TEST src/Test/main.cpp)
     # add_dependencies(VLADLIB_TEST vladoom)
-    
-    target_link_libraries(VLADLIB_TEST vladlib vladoom)
+
+    target_link_libraries(VLADLIB_TEST vladoom vladlib)
 endif ()

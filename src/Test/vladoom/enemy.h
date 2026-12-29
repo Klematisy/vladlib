@@ -1,8 +1,8 @@
 #pragma once
 
-#include "GraphicsAPI/common.h"
-#include "DrawUtils/entity.h"
-#include "Test/vladoom/utils.h"
+#include "vladlib/GraphicsAPI/common.h"
+#include "vladlib/DrawUtils/entity.h"
+#include "utils.h"
 #include "nlohmann/json.hpp"
 
 struct Creature {

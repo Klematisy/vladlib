@@ -3,10 +3,10 @@
 #include <array>
 #include <thread>
 
-#include "glm.hpp"
-#include "environment.h"
-#include "GraphicsAPI/common.h"
-#include "DrawUtils/entity.h"
+#include "vladlib/DrawUtils/glm/ext.hpp"
+#include "vladlib/environment.h"
+#include "vladlib/GraphicsAPI/common.h"
+#include "vladlib/DrawUtils/entity.h"
 
 
 namespace timeStuff {

@@ -9,5 +9,3 @@ add_library(vladoom STATIC
     enemy.cpp
     mco.cpp
 )
-
-target_link_libraries(vladoom vladlib)

@@ -1,13 +1,13 @@
-#if 0
+#if 1
 #include "vladoom/vladoom.h"
 
 int main() {
     vladoom();
 }
 
-#elif 0
+#elif 1
 
-#include "tetriz.h"
+#include "font_test.h"
 
 int main() {
     tetriz();
@@ -18,10 +18,10 @@ int main() {
 #include <thread>
 #include <chrono>
 
-#include "DrawUtils/draw.h"
-#include "DrawUtils/entity.h"
-#include "GraphicsAPI/window.h"
-#include "GraphicsAPI/graphics_api.h"
+#include "vladlib/DrawUtils/draw.h"
+#include "vladlib/DrawUtils/entity.h"
+#include "vladlib/GraphicsAPI/window.h"
+#include "vladlib/GraphicsAPI/graphics_api.h"
 
 auto& now = std::chrono::high_resolution_clock::now;
 using Time = std::chrono::steady_clock::time_point;
@@ -121,7 +121,7 @@ int main() {
 
         sr.StartDraw();
 
-        myCustomShader.GetShaderProgram()->SetFloat2("u_Resolution", {window->GetWidth(), window->GetHeight()});
+        myCustomShader.GetShaderProgram()->SetFloat2("u_Resolution", {(f32)window->GetWidth(), (f32)window->GetHeight()});
         myCustomShader.GetShaderProgram()->SetFloat("u_Time", getPassedTime(a));
         sr.DrawEntity(quad1);
         quad1.transform.scale.x += 0.001f;

@@ -7,63 +7,56 @@ LINKING_TYPE ?= STATIC
 THIS_MAKEFILE=$(lastword $(MAKEFILE_LIST))
 THIS_DIR=$(dir $(realpath $(THIS_MAKEFILE)))
 
-VENV_DIR=.venv
+VENV_DIR=venv
 VENV_PYTHON=$(VENV_DIR)/bin/python
 VENV_PIP=$(VENV_DIR)/bin/pip
 ARCH := $(shell uname -m)
 
-BZIP2_LIB_TYPE=-DBZIP2_LIBRARY_RELEASE=$(THIS_DIR)extdeps/BZip2/lib/libbz2_static.a
-
 ifeq ($(BUILD_TYPE), Debug)
-	BZIP2_LIB_TYPE=-DBZIP2_LIBRARY_DEBUG=$(THIS_DIR)extdeps/BZip2/lib/libbz2_static.a
 	BUILD_SYMBOL=d
 endif
 
-FREETYPE_LIB=-DFREETYPE_LIBRARY=$(THIS_DIR)extdeps/freetype/lib/libfreetype$(BUILD_SYMBOL).a \
-			 -DFREETYPE_INCLUDE_DIRS=$(THIS_DIR)extdeps/freetype/include
+FREETYPE_LIB=-DFREETYPE_LIBRARY=$(THIS_DIR)compiled/freetype/lib/libfreetype$(BUILD_SYMBOL).a \
+			 -DFREETYPE_INCLUDE_DIRS=$(THIS_DIR)compiled/freetype/include
 
-MSDFATLASGEN_LIB=-DMSDF_ATLAS_GEN_LIBRARY="$(THIS_DIR)extdeps/msdf-atlas-gen/build/libmsdf-atlas-gen.a"	\
-				 -DMSDFGEN_LIBRARIES="$(THIS_DIR)extdeps/msdf-atlas-gen/build/msdfgen/libmsdfgen-core.a;$(THIS_DIR)extdeps/msdf-atlas-gen/build/msdfgen/libmsdfgen-ext.a"
+MSDFATLASGEN_LIB=-DMSDF_ATLAS_GEN_LIBRARY="$(THIS_DIR)compiled/msdf-atlas-gen/build/libmsdf-atlas-gen.a"	\
+				 -DMSDFGEN_LIBRARIES="$(THIS_DIR)compiled/msdf-atlas-gen/build/msdfgen/libmsdfgen-core.a;$(THIS_DIR)compiled/msdf-atlas-gen/build/msdfgen/libmsdfgen-ext.a"
 
-install:
+download:
 	python3.13 -m venv $(VENV_DIR)
 	$(VENV_PIP) install requests
 	$(VENV_PYTHON) install_script.py
 
 build_dependencies:
-	sudo rm -rf "extdeps"
-	sudo mkdir "extdeps"
+	# cmake -S downloads/freetype -B downloads/freetype/build 			       	                            \
+	# 	-DCMAKE_OSX_ARCHITECTURES=$(ARCH) -DCMAKE_INSTALL_PREFIX=$(PWD)/src/vladlib/FontGenerator/freetype \
+	# 	-DCMAKE_BUILD_TYPE=$(BUILD_TYPE) -DFT_DISABLE_BZIP2=ON -DFT_DISABLE_BROTLI=ON                      \
+	# 	-DFT_DISABLE_HVF=ON -DFT_DISABLE_ZLIB=ON -DFT_DISABLE_BZIP2=ON                                     \
+	# 	-DFT_DISABLE_PNG=ON -DFT_DISABLE_HARFBUZZ=ON -DFT_DISABLE_BROTLI=ON
+	# cmake --build downloads/freetype/build --parallel
+	# cmake --install downloads/freetype/build
 
-	sudo cmake -S downloads/freetype -B downloads/freetype/build 				      \
-		-DCMAKE_OSX_ARCHITECTURES=$(ARCH) -DCMAKE_INSTALL_PREFIX=extdeps/freetype     \
-		-DCMAKE_BUILD_TYPE=$(BUILD_TYPE) -DFT_DISABLE_BZIP2=ON -DFT_DISABLE_BROTLI=ON \
-		-DFT_DISABLE_HVF=ON -DFT_DISABLE_ZLIB=ON -DFT_DISABLE_BZIP2=ON                \
-		-DFT_DISABLE_PNG=ON -DFT_DISABLE_HARFBUZZ=ON -DFT_DISABLE_BROTLI=ON
-	sudo cmake --build downloads/freetype/build --parallel
-	sudo cmake --install downloads/freetype/build
+	# cmake -S downloads/msdf-atlas-gen -B downloads/msdf-atlas-gen/build \
+	# 	-DCMAKE_OSX_ARCHITECTURES=$(ARCH) $(FREETYPE_LIB)               \
+	# 	-DCMAKE_BUILD_TYPE=$(BUILD_TYPE) 								\
+	# 	-DMSDF_ATLAS_USE_VCPKG=OFF -DMSDF_ATLAS_USE_SKIA=OFF			\
+	# 	-DMSDF_ATLAS_DYNAMIC_RUNTIME=ON -DBUILD_SHARED_LIBS=OFF			\
+	# 	-DMSDF_ATLAS_BUILD_STANDALONE=OFF -DMSDF_ATLAS_INSTALL=ON       \
+	# 	-DCMAKE_INSTALL_PREFIX="$(PWD)/src/vladlib/FontGenerator/msdf-atlas-gen"
+	# cmake --build downloads/msdf-atlas-gen/build --parallel
+	# cmake --install downloads/msdf-atlas-gen/build
 
+	cp -R downloads/msdf-atlas-gen      src/vladlib/FontGenerator/
+	cp -R downloads/freetype            src/vladlib/FontGenerator/
 
-	cmake -S downloads/msdf-atlas-gen -B downloads/msdf-atlas-gen/build \
-		-DCMAKE_OSX_ARCHITECTURES=$(ARCH) $(FREETYPE_LIB)               \
-		-DCMAKE_BUILD_TYPE=$(BUILD_TYPE) 								\
-		-DMSDF_ATLAS_USE_VCPKG=OFF -DMSDF_ATLAS_USE_SKIA=OFF			\
-		-DMSDF_ATLAS_DYNAMIC_RUNTIME=ON -DBUILD_SHARED_LIBS=OFF			\
-		-DMSDF_ATLAS_BUILD_STANDALONE=OFF
-	cmake --build downloads/msdf-atlas-gen/build --parallel
-
-
-	sudo cp -R downloads/msdf-atlas-gen extdeps/msdf-atlas-gen
-	sudo cp -R downloads/stb extdeps/stb
-	sudo cp -R downloads/glm extdeps/glm
-	sudo cp -R downloads/glfw extdeps/glfw
-	sudo cp -R downloads/glew extdeps/glew
+	cp    downloads/stb/stb_image.h     src/vladlib/GraphicsAPI/OpenGL
+	cp -R downloads/glfw                src/vladlib/GraphicsAPI/OpenGL
+	cp -R downloads/glew/include/GL     src/vladlib/GraphicsAPI/OpenGL
+	cp    downloads/glew/src/glew.c     src/vladlib/GraphicsAPI/OpenGL
+	cp -R downloads/glm                 src/vladlib/DrawUtils/
 
 
 clear_dependencies:
-	sudo rm -rf downloads/brotli/build
-	sudo rm -rf downloads/libpng/build
-	sudo rm -rf downloads/HarfBuzz/build
-	sudo rm -rf downloads/zlib/build
 	sudo rm -rf downloads/freetype/build
 	sudo rm -rf downloads/msdf-atlas-gen/build
 
@@ -72,8 +65,8 @@ configure:
 		-DCMAKE_EXPORT_COMPILE_COMMANDS=ON	\
 		-DCMAKE_BUILD_TYPE=$(BUILD_TYPE)	\
 		-DCMAKE_OSX_ARCHITECTURES=$(ARCH) 	\
-		$(FREETYPE_LIB) $(MSDFATLASGEN_LIB) \
-		-DLINKING_TYPE=$(LINKING_TYPE)
+		-DLINKING_TYPE=$(LINKING_TYPE)      \
+		-DCMAKE_INSTALL_PREFIX=$(PWD)
 build:
 	cmake --build build --parallel
 
@@ -83,5 +76,19 @@ run:
 clear:
 	rm -rf dbuild rbuild build
 
+clear_copies:
+	rm -rf src/vladlib/FontGenerator/freetype
+	rm -rf src/vladlib/FontGenerator/msdf-atlas-gen
+	rm -rf src/vladlib/GraphicsAPI/OpenGL/glfw
+	rm -rf src/vladlib/GraphicsAPI/OpenGL/GL
+	rm -rf src/vladlib/GraphicsAPI/OpenGL/glew.c
+	rm -rf src/vladlib/DrawUtils/glm
+	
 clear_all:
-	sudo rm -rf dbuild rbuild build .venv extdeps downloads
+	sudo rm -rf dbuild rbuild build venv compiled downloads
+	rm -rf src/vladlib/FontGenerator/freetype
+	rm -rf src/vladlib/FontGenerator/msdf-atlas-gen
+	rm -rf src/vladlib/GraphicsAPI/OpenGL/glfw
+	rm -rf src/vladlib/GraphicsAPI/OpenGL/GL
+	rm -rf src/vladlib/GraphicsAPI/OpenGL/glew.c
+	rm -rf src/vladlib/DrawUtils/glm

@@ -2,10 +2,10 @@
 
 #include <optional>
 
-#include "DrawUtils/draw.h"
-#include "DrawUtils/entity.h"
-#include "GraphicsAPI/common.h"
-#include "GraphicsAPI/window.h"
+#include "vladlib/DrawUtils/draw.h"
+#include "vladlib/DrawUtils/entity.h"
+#include "vladlib/GraphicsAPI/common.h"
+#include "vladlib/GraphicsAPI/window.h"
 #include "enemy.h"
 #include "coroutines.h"
 #include "utils.h"
